@@ -12,6 +12,13 @@ import { loadAwardMatchups } from '@/lib/awards/loadWeek'
 import type { PressConference } from '@/lib/types/pressConference'
 import type { TransactionItem } from '@/lib/types/transaction'
 import { computePlayoffOdds, type OddsGame, type TeamOdds } from '@/lib/playoffs/odds'
+import { SINGLE_WEEK_PLAYOFFS_FROM } from '@/lib/history/recordsData'
+import {
+  buildHistoryMoments,
+  pickHistoryMoment,
+  type HistoryGameRow,
+  type HistoryMoment,
+} from '@/lib/home/historyMoment'
 
 const MIN_STREAK = 3
 
@@ -74,6 +81,8 @@ export interface SnapshotTransaction {
 
 export interface HomeSnapshot {
   latestTransactions: SnapshotTransaction[]
+  // A highlight from the same week in a past season; null when there's no history for this week.
+  historyMoment: HistoryMoment | null
   latestArticle: PublishedArticleSummary | null
   recentArticles: PublishedArticleSummary[]
   latestConference: PressConference | null
@@ -430,6 +439,29 @@ async function loadLatestTransactions(season: number): Promise<SnapshotTransacti
   })
 }
 
+// A highlight from the same league week in past seasons (matched on week number, not calendar date).
+async function loadHistoryMoment(week: number | null): Promise<HistoryMoment | null> {
+  if (!hasSupabase() || week === null) return null
+  const season = siteMetadata.currentSeason
+  const { data, error } = await createPublicClient()
+    .from('league_games')
+    .select(
+      'matchup_id, season_year, week_number, is_playoffs, team_name, opp_team_name, pf, pa, margin, result'
+    )
+    .eq('week_number', week)
+    .lt('season_year', season)
+    // 2019-2020 playoff rounds were two-week matchups, so their scores aren't single-week scores.
+    .or(`is_playoffs.eq.false,season_year.gte.${SINGLE_WEEK_PLAYOFFS_FROM}`)
+  if (error) throw error
+  const rows = (data ?? []).map((r) => ({
+    ...r,
+    pf: Number(r.pf),
+    pa: Number(r.pa),
+    margin: Number(r.margin),
+  })) as HistoryGameRow[]
+  return pickHistoryMoment(buildHistoryMoments(rows, season), new Date())
+}
+
 export async function loadHomeSnapshot(): Promise<HomeSnapshot> {
   const [articles, conferences, latestPoll, league, latestTransactions] = await Promise.all([
     settle('articles', getPublishedArticles(), [] as PublishedArticleSummary[]),
@@ -452,8 +484,12 @@ export async function loadHomeSnapshot(): Promise<HomeSnapshot> {
     ),
   ])
 
+  // Needs the current week, so it runs after the snapshot's own week lookup.
+  const historyMoment = await settle('league history', loadHistoryMoment(league.week), null)
+
   return {
     latestTransactions,
+    historyMoment,
     latestArticle: articles[0] ?? null,
     recentArticles: articles.slice(1, 4),
     latestConference: conferences[0] ?? null,
