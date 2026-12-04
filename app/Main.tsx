@@ -185,6 +185,7 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
     latestConference,
     latestPoll,
     latestTransactions,
+    historyMoment,
     standings,
     week,
     matchups,
@@ -419,6 +420,21 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
             </p>
           )}
         </Section>
+
+        {historyMoment && (
+          <Section
+            title="This Week in League History"
+            href="/history"
+            linkLabel="View league history"
+            className="lg:col-span-6"
+          >
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary-500">
+              {historyMoment.when} · {historyMoment.seasonYear} Week {historyMoment.weekNumber}
+            </p>
+            <p className="mt-1 font-medium text-ink dark:text-gray-100">{historyMoment.headline}</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">{historyMoment.detail}</p>
+          </Section>
+        )}
       </div>
     </>
   )
