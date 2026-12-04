@@ -15,6 +15,8 @@ export interface HistoryGameRow {
 }
 
 export interface HistoryMoment {
+  // Identifies the game, so one game is never listed as two highlights.
+  matchupId: string
   seasonYear: number
   weekNumber: number
   // "3 years ago this week" / "Last season this week"
@@ -43,6 +45,7 @@ export function buildHistoryMoments(
   const week = past[0].week_number
 
   const make = (row: HistoryGameRow, headline: string, detail: string): HistoryMoment => ({
+    matchupId: row.matchup_id,
     seasonYear: row.season_year,
     weekNumber: row.week_number,
     when: whenLabel(currentSeason, row.season_year),
@@ -98,12 +101,11 @@ export function buildHistoryMoments(
       )
     )
 
-  // The same game can be both the blowout and the high score; show it once.
+  // The same game can be both the blowout and the high score; show it once (the first listed).
   const seen = new Set<string>()
   return moments.filter((m) => {
-    const key = m.headline
-    if (seen.has(key)) return false
-    seen.add(key)
+    if (seen.has(m.matchupId)) return false
+    seen.add(m.matchupId)
     return true
   })
 }
