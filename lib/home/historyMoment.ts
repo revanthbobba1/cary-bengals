@@ -27,7 +27,8 @@ export interface HistoryMoment {
   detail: string
 }
 
-const oneDecimal = (n: number) => (Math.round(n * 10) / 10).toString()
+// Scoring uses two decimals, so rounding further could show a close game as a tie.
+const formatScore = (n: number) => (Math.round(n * 100) / 100).toString()
 
 function whenLabel(currentSeason: number, seasonYear: number): string {
   const years = currentSeason - seasonYear
@@ -67,7 +68,7 @@ export function buildHistoryMoments(
     moments.push(
       make(
         high,
-        `${high.team_name} scored ${oneDecimal(high.pf)} against ${high.opp_team_name}`,
+        `${high.team_name} scored ${formatScore(high.pf)} against ${high.opp_team_name}`,
         `The highest Week ${week} score of any past season.`
       )
     )
@@ -76,7 +77,7 @@ export function buildHistoryMoments(
     moments.push(
       make(
         low,
-        `${low.team_name} managed just ${oneDecimal(low.pf)} against ${low.opp_team_name}`,
+        `${low.team_name} managed just ${formatScore(low.pf)} against ${low.opp_team_name}`,
         `The lowest Week ${week} score of any past season.`
       )
     )
@@ -87,8 +88,8 @@ export function buildHistoryMoments(
     moments.push(
       make(
         blowout,
-        `${blowout.team_name} beat ${blowout.opp_team_name} ${oneDecimal(blowout.pf)}-${oneDecimal(blowout.pa)}`,
-        `A ${oneDecimal(blowout.margin)}-point blowout, the biggest Week ${week} margin of any past season.`
+        `${blowout.team_name} beat ${blowout.opp_team_name} ${formatScore(blowout.pf)}-${formatScore(blowout.pa)}`,
+        `A ${formatScore(blowout.margin)}-point blowout, the biggest Week ${week} margin of any past season.`
       )
     )
   const close = best((r) => r.margin, wins, false)
@@ -96,8 +97,8 @@ export function buildHistoryMoments(
     moments.push(
       make(
         close,
-        `${close.team_name} edged ${close.opp_team_name} ${oneDecimal(close.pf)}-${oneDecimal(close.pa)}`,
-        `Decided by ${oneDecimal(close.margin)}, the closest Week ${week} game of any past season.`
+        `${close.team_name} edged ${close.opp_team_name} ${formatScore(close.pf)}-${formatScore(close.pa)}`,
+        `Decided by ${formatScore(close.margin)}, the closest Week ${week} game of any past season.`
       )
     )
 
