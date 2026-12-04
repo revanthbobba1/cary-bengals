@@ -4,7 +4,8 @@ import TeamLogo from '@/components/TeamLogo'
 import siteMetadata from '@/data/siteMetadata'
 import { focusRingClasses } from '@/lib/focusRing'
 import { getYoutubeThumbnailUrl, getYoutubeVideoId } from '@/lib/youtube'
-import type { HomeSnapshot, SnapshotMatchup, StandingsRow, TopScore } from '@/lib/home/homeData'
+import WeeklyAwards from '@/components/WeeklyAwards'
+import type { HomeSnapshot, SnapshotMatchup, StandingsRow } from '@/lib/home/homeData'
 
 const cardClasses =
   'rounded-card border border-gray-200 bg-white p-5 shadow-card dark:border-gray-800 dark:bg-gray-900 dark:shadow-card-dark'
@@ -98,35 +99,62 @@ function MatchupRow({ matchup }: { matchup: SnapshotMatchup }) {
   )
 }
 
-function ScoreLine({ emoji, label, line }: { emoji: string; label: string; line: TopScore }) {
+// Fixed height so the standings rows (two lines of text) and the poll rows beside them (one line)
+// stay level with each other.
+const listRowClasses = 'flex h-11 items-center'
+
+const badgeLabels = {
+  'clinched-bye': { text: 'Bye', title: 'Clinched a first-round bye' },
+  clinched: { text: 'In', title: 'Clinched a playoff spot' },
+  eliminated: { text: 'Out', title: 'Eliminated from playoff contention' },
+} as const
+
+function PlayoffBadge({ status }: { status: NonNullable<StandingsRow['odds']>['status'] }) {
+  if (status === 'alive') return null
+  const { text, title } = badgeLabels[status]
+  const color =
+    status === 'eliminated'
+      ? 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'
+      : 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
   return (
-    <p className="flex flex-wrap items-center gap-x-2 text-sm text-gray-500 dark:text-gray-400">
-      <span aria-hidden="true">{emoji}</span>
-      <span>
-        Week {line.weekNumber} {label}:
-      </span>
-      <TeamLogo src={line.teamLogo} />
-      <span className="font-medium text-ink dark:text-gray-100">{line.teamName}</span>
-      <span className="font-semibold tabular-nums text-ink dark:text-gray-100">{line.score}</span>
-      <span>
-        ({line.won ? 'beat' : 'lost to'} {line.opponentName} {line.opponentScore})
-      </span>
-    </p>
+    <span
+      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${color}`}
+      title={title}
+    >
+      {text}
+    </span>
   )
+}
+
+// "Playoffs 72% · Bye 18% · Last 0%"; a decided status drops the figures it already answers.
+function oddsSubtext(odds: NonNullable<StandingsRow['odds']>) {
+  const parts: string[] = []
+  if (odds.status === 'alive') parts.push(`Playoffs ${odds.playoffPct}%`)
+  if (odds.status === 'alive' || odds.status === 'clinched') parts.push(`Bye ${odds.byePct}%`)
+  if (odds.status === 'alive' || odds.status === 'eliminated') parts.push(`Last ${odds.lastPct}%`)
+  return parts.join(' · ')
 }
 
 function StandingsList({ rows }: { rows: StandingsRow[] }) {
   return (
     <ol className="divide-y divide-gray-100 dark:divide-gray-800">
       {rows.map((team, index) => (
-        <li key={team.id} className="flex items-center gap-3 py-1.5 text-sm">
+        <li key={team.id} className={`${listRowClasses} gap-3 text-sm`}>
           <span className="w-5 text-right tabular-nums text-gray-400 dark:text-gray-500">
             {index + 1}
           </span>
           <TeamLogo src={team.logo} />
-          <span className="min-w-0 flex-1 truncate font-medium text-ink dark:text-gray-100">
-            {team.name}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium text-ink dark:text-gray-100">
+              {team.name}
+            </span>
+            {team.odds && oddsSubtext(team.odds) && (
+              <span className="block truncate text-xs text-gray-500 dark:text-gray-400">
+                {oddsSubtext(team.odds)}
+              </span>
+            )}
           </span>
+          {team.odds && <PlayoffBadge status={team.odds.status} />}
           {team.streak && (
             <span
               className={`text-xs font-semibold tabular-nums ${
@@ -157,11 +185,11 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
     latestConference,
     latestPoll,
     latestTransactions,
+    historyMoment,
     standings,
     week,
     matchups,
-    topScore,
-    lowScore,
+    awards,
   } = snapshot
   const videoId = getYoutubeVideoId(latestConference?.youtube_url)
   const conferenceImage =
@@ -282,10 +310,12 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
           ) : (
             <Empty>No matchups synced for this week yet.</Empty>
           )}
-          {(topScore || lowScore) && (
-            <div className="mt-4 space-y-1.5 border-t border-gray-100 pt-3 dark:border-gray-800">
-              {topScore && <ScoreLine emoji="🔥" label="high score" line={topScore} />}
-              {lowScore && <ScoreLine emoji="🚽" label="low score" line={lowScore} />}
+          {awards && (
+            <div className="mt-4 border-t border-gray-100 pt-3 dark:border-gray-800">
+              <h3 className="mb-3 text-sm font-semibold text-ink dark:text-gray-100">
+                Week {awards.weekNumber} Awards
+              </h3>
+              <WeeklyAwards awards={awards.awards} teamLogoById={awards.teamLogoById} />
             </div>
           )}
         </Section>
@@ -341,7 +371,7 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
             // Same row metrics as the standings list beside it, so the two cards line up.
             <ol className="divide-y divide-gray-100 dark:divide-gray-800">
               {latestPoll.rows.map((row) => (
-                <li key={row.team_id} className="flex items-center gap-3 py-1.5 text-sm">
+                <li key={row.team_id} className={`${listRowClasses} gap-3 text-sm`}>
                   <span className="w-5 text-right font-bold tabular-nums text-primary-500">
                     {row.final_rank}
                   </span>
@@ -390,6 +420,21 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
             </p>
           )}
         </Section>
+
+        {historyMoment && (
+          <Section
+            title="This Week in League History"
+            href="/history"
+            linkLabel="View league history"
+            className="lg:col-span-6"
+          >
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary-500">
+              {historyMoment.when} · {historyMoment.seasonYear} Week {historyMoment.weekNumber}
+            </p>
+            <p className="mt-1 font-medium text-ink dark:text-gray-100">{historyMoment.headline}</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">{historyMoment.detail}</p>
+          </Section>
+        )}
       </div>
     </>
   )

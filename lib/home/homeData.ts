@@ -7,8 +7,18 @@ import { getPublishedArticles, type PublishedArticleSummary } from '@/lib/supaba
 import { getPressConferences } from '@/lib/supabase/pressConferences'
 import { teamLogoOrAvatar } from '@/lib/memberAvatar'
 import siteMetadata from '@/data/siteMetadata'
+import { computeWeeklyAwards, type Award } from '@/lib/awards/weeklyAwards'
+import { loadAwardMatchups } from '@/lib/awards/loadWeek'
 import type { PressConference } from '@/lib/types/pressConference'
 import type { TransactionItem } from '@/lib/types/transaction'
+import { computePlayoffOdds, type OddsGame, type TeamOdds } from '@/lib/playoffs/odds'
+import { SINGLE_WEEK_PLAYOFFS_FROM } from '@/lib/history/recordsData'
+import {
+  buildHistoryMoments,
+  pickHistoryMoment,
+  type HistoryGameRow,
+  type HistoryMoment,
+} from '@/lib/home/historyMoment'
 
 const MIN_STREAK = 3
 
@@ -21,6 +31,8 @@ export interface StandingsRow {
   ties: number
   // Current run of at least MIN_STREAK consecutive wins or losses; absent otherwise.
   streak?: { kind: 'W' | 'L'; length: number }
+  // Playoff picture from the remaining regular-season schedule; absent before the schedule syncs.
+  odds?: Omit<TeamOdds, 'teamId'>
 }
 
 export interface SnapshotMatchup {
@@ -52,14 +64,10 @@ export interface LatestPoll {
   movers: { team_name: string; delta: number }[]
 }
 
-export interface TopScore {
+export interface WeekAwards {
   weekNumber: number
-  teamName: string
-  teamLogo: string | null
-  score: number
-  opponentName: string
-  opponentScore: number
-  won: boolean
+  awards: Award[]
+  teamLogoById: Record<string, string | null>
 }
 
 export interface SnapshotTransaction {
@@ -73,6 +81,8 @@ export interface SnapshotTransaction {
 
 export interface HomeSnapshot {
   latestTransactions: SnapshotTransaction[]
+  // A highlight from the same week in a past season; null when there's no history for this week.
+  historyMoment: HistoryMoment | null
   latestArticle: PublishedArticleSummary | null
   recentArticles: PublishedArticleSummary[]
   latestConference: PressConference | null
@@ -80,9 +90,8 @@ export interface HomeSnapshot {
   standings: StandingsRow[]
   week: number | null
   matchups: SnapshotMatchup[]
-  // Highest score of the last completed week (current week - 1); null early in the season.
-  topScore: TopScore | null
-  lowScore: TopScore | null
+  // Awards for the last completed week (current week - 1); null early in the season.
+  awards: WeekAwards | null
 }
 
 function hasSupabase() {
@@ -149,19 +158,34 @@ function parseTrend(trend: string | null): number {
   return (match[1] === '↑' ? 1 : -1) * Number(match[2])
 }
 
+// Awards for one finished week, from that week's matchups and box scores (see
+// lib/awards/loadWeek.ts) rather than widening the every-completed-week query the streaks use.
+async function loadLastWeekAwards(
+  supabase: ReturnType<typeof createPublicClient>,
+  season: number,
+  weekNumber: number,
+  nameById: Map<string, string>,
+  logoById: Map<string, string | null>
+): Promise<WeekAwards | null> {
+  if (weekNumber < 1) return null
+  const matchups = await loadAwardMatchups(supabase, season, weekNumber)
+  const awards = computeWeeklyAwards(matchups, Object.fromEntries(nameById))
+  if (awards.length === 0) return null
+  return { weekNumber, awards, teamLogoById: Object.fromEntries(logoById) }
+}
+
 async function loadStandingsAndMatchups(season: number): Promise<{
   standings: StandingsRow[]
   week: number | null
   matchups: SnapshotMatchup[]
-  topScore: TopScore | null
-  lowScore: TopScore | null
+  awards: WeekAwards | null
 }> {
   if (!hasSupabase()) {
-    return { standings: [], week: null, matchups: [], topScore: null, lowScore: null }
+    return { standings: [], week: null, matchups: [], awards: null }
   }
   const supabase = createPublicClient()
 
-  const [teamsResult, stateResult] = await Promise.all([
+  const [teamsResult, stateResult, scheduleResult] = await Promise.all([
     supabase
       .from('teams')
       .select('id, name, owner_name, espn_logo_url, wins, losses, ties')
@@ -171,9 +195,20 @@ async function loadStandingsAndMatchups(season: number): Promise<{
       .select('current_week')
       .eq('season_year', season)
       .maybeSingle(),
+    // The whole regular season (~84 rows): finished games give points for, the rest are what the
+    // playoff odds simulate.
+    supabase
+      .from('matchups')
+      .select('home_team_id, away_team_id, home_score, away_score, winner')
+      .eq('season_year', season)
+      .eq('is_playoffs', false)
+      .eq('is_bye', false),
   ])
   if (teamsResult.error) throw teamsResult.error
   if (stateResult.error) throw stateResult.error
+  // Odds are an extra: if this read fails the standings still render without them.
+  if (scheduleResult.error)
+    console.error('Failed to load the season schedule:', scheduleResult.error)
 
   const teams = teamsResult.data ?? []
   const logoById = new Map(
@@ -185,7 +220,36 @@ async function loadStandingsAndMatchups(season: number): Promise<{
     const games = t.wins + t.losses + t.ties
     return games === 0 ? 0 : (t.wins + t.ties / 2) / games
   }
-  const standings = teams
+  // A 0-0 row is a game that was never scored/synced, so it stays unplayed.
+  const games: OddsGame[] = (scheduleResult.data ?? []).flatMap((m) =>
+    m.away_team_id === null || m.away_score === null
+      ? []
+      : [
+          {
+            homeTeamId: m.home_team_id,
+            awayTeamId: m.away_team_id,
+            isFinal: m.winner !== 'UNDECIDED' && !(m.home_score === 0 && m.away_score === 0),
+            homeScore: Number(m.home_score),
+            awayScore: Number(m.away_score),
+          },
+        ]
+  )
+  const pointsFor = new Map<string, number>()
+  for (const g of games) {
+    if (!g.isFinal) continue
+    pointsFor.set(g.homeTeamId, (pointsFor.get(g.homeTeamId) ?? 0) + g.homeScore)
+    pointsFor.set(g.awayTeamId, (pointsFor.get(g.awayTeamId) ?? 0) + g.awayScore)
+  }
+  const oddsById = new Map(
+    games.length
+      ? computePlayoffOdds(
+          teams.map((t) => t.id),
+          games
+        ).map(({ teamId, ...odds }) => [teamId, odds])
+      : []
+  )
+  // Win % then points for, the same order as the League History standings.
+  const standings: StandingsRow[] = teams
     .map((t) => ({
       id: t.id,
       name: t.name,
@@ -193,11 +257,17 @@ async function loadStandingsAndMatchups(season: number): Promise<{
       wins: t.wins,
       losses: t.losses,
       ties: t.ties,
+      odds: oddsById.get(t.id),
     }))
-    .sort((a, b) => winPct(b) - winPct(a) || b.wins - a.wins || a.name.localeCompare(b.name))
+    .sort(
+      (a, b) =>
+        winPct(b) - winPct(a) ||
+        (pointsFor.get(b.id) ?? 0) - (pointsFor.get(a.id) ?? 0) ||
+        a.name.localeCompare(b.name)
+    )
 
   const week = stateResult.data?.current_week ?? null
-  if (week === null) return { standings, week, matchups: [], topScore: null, lowScore: null }
+  if (week === null) return { standings, week, matchups: [], awards: null }
 
   const [matchupResult, pastResult] = await Promise.all([
     supabase
@@ -234,26 +304,12 @@ async function loadStandingsAndMatchups(season: number): Promise<{
       !(m.home_score === 0 && m.away_score === 0)
   )
 
-  // High/low across every team's score last week. The high always belongs to a winner and the low
-  // to a loser (barring ties), so `won` on each line is just a display convenience.
-  const lastWeekSides = past
-    .filter((m) => m.week_number === week - 1)
-    .flatMap((m) => [
-      { id: m.home_team_id, score: m.home_score, oppId: m.away_team_id, oppScore: m.away_score },
-      { id: m.away_team_id, score: m.away_score, oppId: m.home_team_id, oppScore: m.home_score },
-    ])
-  const toScoreLine = (side: (typeof lastWeekSides)[number]): TopScore => ({
-    weekNumber: week - 1,
-    teamName: nameById.get(side.id) ?? 'Unknown Team',
-    teamLogo: logoById.get(side.id) ?? null,
-    score: side.score,
-    opponentName: nameById.get(side.oppId) ?? 'Unknown Team',
-    opponentScore: side.oppScore,
-    won: side.score > side.oppScore,
-  })
-  const byScore = [...lastWeekSides].sort((a, b) => b.score - a.score)
-  const topScore = byScore.length ? toScoreLine(byScore[0]) : null
-  const lowScore = byScore.length ? toScoreLine(byScore[byScore.length - 1]) : null
+  const awards = await loadLastWeekAwards(supabase, season, week - 1, nameById, logoById).catch(
+    (error) => {
+      console.error('Failed to load weekly awards for the home page:', error)
+      return null
+    }
+  )
 
   // Current streak per team: walk its games newest-first until the result changes. A tie ends
   // the streak (and isn't one itself).
@@ -286,7 +342,7 @@ async function loadStandingsAndMatchups(season: number): Promise<{
     awayProjected: m.away_projected_score,
     isBye: m.is_bye,
   }))
-  return { standings: standingsWithStreaks, week, matchups, topScore, lowScore }
+  return { standings: standingsWithStreaks, week, matchups, awards }
 }
 
 const TRANSACTION_LIMIT = 5
@@ -383,6 +439,29 @@ async function loadLatestTransactions(season: number): Promise<SnapshotTransacti
   })
 }
 
+// A highlight from the same league week in past seasons (matched on week number, not calendar date).
+async function loadHistoryMoment(week: number | null): Promise<HistoryMoment | null> {
+  if (!hasSupabase() || week === null) return null
+  const season = siteMetadata.currentSeason
+  const { data, error } = await createPublicClient()
+    .from('league_games')
+    .select(
+      'matchup_id, season_year, week_number, is_playoffs, team_name, opp_team_name, pf, pa, margin, result'
+    )
+    .eq('week_number', week)
+    .lt('season_year', season)
+    // 2019-2020 playoff rounds were two-week matchups, so their scores aren't single-week scores.
+    .or(`is_playoffs.eq.false,season_year.gte.${SINGLE_WEEK_PLAYOFFS_FROM}`)
+  if (error) throw error
+  const rows = (data ?? []).map((r) => ({
+    ...r,
+    pf: Number(r.pf),
+    pa: Number(r.pa),
+    margin: Number(r.margin),
+  })) as HistoryGameRow[]
+  return pickHistoryMoment(buildHistoryMoments(rows, season), new Date())
+}
+
 export async function loadHomeSnapshot(): Promise<HomeSnapshot> {
   const [articles, conferences, latestPoll, league, latestTransactions] = await Promise.all([
     settle('articles', getPublishedArticles(), [] as PublishedArticleSummary[]),
@@ -396,8 +475,7 @@ export async function loadHomeSnapshot(): Promise<HomeSnapshot> {
       standings: [] as StandingsRow[],
       week: null,
       matchups: [] as SnapshotMatchup[],
-      topScore: null as TopScore | null,
-      lowScore: null as TopScore | null,
+      awards: null as WeekAwards | null,
     }),
     settle(
       'transactions',
@@ -406,8 +484,12 @@ export async function loadHomeSnapshot(): Promise<HomeSnapshot> {
     ),
   ])
 
+  // Needs the current week, so it runs after the snapshot's own week lookup.
+  const historyMoment = await settle('league history', loadHistoryMoment(league.week), null)
+
   return {
     latestTransactions,
+    historyMoment,
     latestArticle: articles[0] ?? null,
     recentArticles: articles.slice(1, 4),
     latestConference: conferences[0] ?? null,
