@@ -13,6 +13,7 @@ import IdleSessionGuard from '@/components/IdleSessionGuard'
 import { ToastProvider } from '@/components/ToastProvider'
 import PageTransition from '@/components/PageTransition'
 import SmoothHashScroll from '@/components/SmoothHashScroll'
+import ServiceWorkerRegistration from '@/components/ServiceWorkerRegistration'
 import { Metadata } from 'next'
 
 const space_grotesk = Space_Grotesk({
@@ -64,10 +65,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang={siteMetadata.language} className={space_grotesk.variable} suppressHydrationWarning>
-      <link rel="apple-touch-icon" sizes="76x76" href="/static/favicons/apple-touch-icon.png" />
+      <link rel="apple-touch-icon" sizes="180x180" href="/static/favicons/apple-touch-icon.png" />
       <link rel="icon" type="image/png" sizes="32x32" href="/static/favicons/favicon-32x32.png" />
       <link rel="icon" type="image/png" sizes="16x16" href="/static/favicons/favicon-16x16.png" />
-      <link rel="mask-icon" href="/static/favicons/safari-pinned-tab.svg" color="#5bbad5" />
       <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fff" />
       <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000" />
       <link rel="alternate" type="application/rss+xml" href="/feed.xml" />
@@ -77,6 +77,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <AuthListener />
             <IdleSessionGuard />
             <SmoothHashScroll />
+            <ServiceWorkerRegistration />
             <Analytics analyticsConfig={siteMetadata.analytics as AnalyticsConfig} />
             <SearchProvider searchConfig={siteMetadata.search as SearchConfig}>
               {/* Header lives outside SectionContainer (own wider container) and outside any
