@@ -3,7 +3,11 @@
 import { useEffect, useMemo, useState, useTransition } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import MatchupList from './MatchupList'
+import PlayoffBracket from './PlayoffBracket'
 import WeeklyAwards from './WeeklyAwards'
+import ConsolationStandings from './ConsolationStandings'
+import { buildBracketView } from '@/lib/playoffs/bracketView'
+import { buildConsolationView } from '@/lib/playoffs/consolation'
 import { computeWeeklyAwards } from '@/lib/awards/weeklyAwards'
 import { focusRingClasses } from '@/lib/focusRing'
 import type { Matchup } from '@/lib/types/matchup'
@@ -135,6 +139,16 @@ export default function ScheduleWeekBrowser({
     }
   }, [selectedWeek, currentWeek, router])
 
+  // Null outside a recognizable playoff shape (and for the 10-team 2019-2020 seasons).
+  const bracket = useMemo(() => buildBracketView(matchups, currentWeek), [matchups, currentWeek])
+  const isPlayoffWeek =
+    bracket !== null && selectedWeek !== null && selectedWeek >= bracket.firstPlayoffWeek
+
+  const consolation = useMemo(
+    () => (bracket ? buildConsolationView(bracket, matchups) : null),
+    [bracket, matchups]
+  )
+
   const awards = useMemo(
     () =>
       selectedWeek === null
@@ -174,9 +188,39 @@ export default function ScheduleWeekBrowser({
           )
         })}
       </nav>
+      {isPlayoffWeek && bracket && (
+        <section className="mb-8">
+          <h2 className="mb-3 text-xl font-semibold text-ink dark:text-gray-100">
+            Playoff bracket
+          </h2>
+          <PlayoffBracket
+            view={bracket}
+            teamNameById={teamNameById}
+            teamLogoById={teamLogoById}
+            highlightWeek={selectedWeek}
+          />
+          {consolation && (
+            <>
+              <h2 className="mb-3 mt-8 text-xl font-semibold text-ink dark:text-gray-100">
+                Consolation bracket
+              </h2>
+              <ConsolationStandings
+                view={consolation}
+                teamNameById={teamNameById}
+                teamLogoById={teamLogoById}
+              />
+            </>
+          )}
+        </section>
+      )}
       <section>
         <h2 className="mb-3 flex items-center gap-2 text-xl font-semibold text-ink dark:text-gray-100">
           Week {selectedWeek}
+          {isPlayoffWeek && bracket?.roundNameByWeek.get(selectedWeek) && (
+            <span className="text-base font-normal text-gray-500 dark:text-gray-400">
+              · {bracket.roundNameByWeek.get(selectedWeek)}
+            </span>
+          )}
           {selectedWeek === currentWeek && (
             <span className="rounded-full bg-primary-500 px-2 py-0.5 text-[10px] font-semibold text-white">
               Current
@@ -187,6 +231,7 @@ export default function ScheduleWeekBrowser({
           matchups={matchupsByWeek.get(selectedWeek) ?? []}
           teamNameById={teamNameById}
           teamLogoById={teamLogoById}
+          playoffMatchupIds={isPlayoffWeek ? bracket.playoffMatchupIds : undefined}
           allowExpand
         />
       </section>

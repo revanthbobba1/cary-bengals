@@ -91,8 +91,9 @@ function MatchupRow({ matchup, inPlayoffs }: { matchup: SnapshotMatchup; inPlayo
       <TeamLine
         name={matchup.homeName}
         logo={matchup.homeLogo}
-        score={matchup.homeScore}
-        projected={matchup.homeProjected}
+        // A bye team isn't playing, so its 0 score and projection would be misleading.
+        score={matchup.isBye ? null : matchup.homeScore}
+        projected={matchup.isBye ? null : matchup.homeProjected}
       />
       {matchup.isBye || matchup.awayName === null ? (
         <p className="py-0.5 text-xs text-gray-400 dark:text-gray-500">
