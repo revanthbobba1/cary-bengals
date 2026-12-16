@@ -96,7 +96,13 @@ function MatchupRow({ matchup, inPlayoffs }: { matchup: SnapshotMatchup; inPlayo
               : 'text-gray-400'
           }`}
         >
-          {matchup.isBye ? 'First-round bye' : matchup.isPlayoffGame ? 'Playoffs' : 'Consolation'}
+          {matchup.isBye
+            ? 'First-round bye'
+            : matchup.isPlayoffGame
+              ? 'Playoffs'
+              : matchup.isConsolationBye
+                ? 'Consolation · seeds 7 & 8 on a bye, not counted'
+                : 'Consolation'}
         </p>
       )}
       <TeamLine
@@ -231,6 +237,7 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
     matchups,
     awards,
     roundLabel,
+    champion,
   } = snapshot
   const videoId = getYoutubeVideoId(latestConference?.youtube_url)
   const conferenceImage =
@@ -246,6 +253,30 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
           {siteMetadata.description}
         </p>
       </div>
+
+      {/* Shown once the final is decided and lasts until the season rollover bumps
+          `currentSeason` (see the season-rollover skill). */}
+      {champion && (
+        <div className="mb-6 flex items-center gap-4 rounded-card border border-primary-500/40 bg-primary-500/10 px-5 py-4">
+          <span className="text-4xl" aria-hidden>
+            🏆
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary-600 dark:text-primary-400">
+              {champion.season} champion
+            </p>
+            <p className="flex items-center gap-2 text-2xl font-bold text-ink dark:text-gray-100">
+              <TeamLogo src={champion.logo} />
+              <span className="truncate">{champion.name}</span>
+            </p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              {champion.score !== null && champion.runnerUpScore !== null
+                ? `Beat ${champion.runnerUpName} ${champion.score.toFixed(2)} to ${champion.runnerUpScore.toFixed(2)}`
+                : `Beat ${champion.runnerUpName} in the final`}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* 6 columns so the bottom row can be two equal halves (standings | poll). */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-6">

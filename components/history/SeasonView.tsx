@@ -54,6 +54,9 @@ export default function SeasonView({ base, season }: { base: HistoryBase; season
   const bracket = base.results[season]?.bracket ?? null
   const champion = bracket ? base.teamsById[bracket.championId] : undefined
   const runnerUp = bracket ? base.teamsById[bracket.runnerUpId] : undefined
+  const loser = base.results[season]?.loser ?? null
+  const loserTeam = loser ? base.teamsById[loser.loserId] : undefined
+  const lastPlaceTeam = loser ? base.teamsById[loser.lastPlaceId] : undefined
 
   return (
     <div className="space-y-10">
@@ -79,6 +82,23 @@ export default function SeasonView({ base, season }: { base: HistoryBase; season
         <p className="text-gray-600 dark:text-gray-400">
           The playoff bracket for {season} could not be determined, so only the standings are shown.
         </p>
+      )}
+
+      {loser && (
+        <section className="rounded-lg border border-red-300 bg-red-50 p-5 dark:border-red-900 dark:bg-red-950/30">
+          <p className="text-sm uppercase tracking-wide text-red-700 dark:text-red-400">
+            {season} Loser
+          </p>
+          <p className="text-2xl font-bold text-ink dark:text-gray-100">
+            <TeamLabel team={loserTeam} />
+          </p>
+          {loserTeam && <p className="text-gray-600 dark:text-gray-400">{loserTeam.owner_name}</p>}
+          <p className="pt-3 text-sm text-gray-500">
+            {loser.lastPlaceSpared
+              ? `${lastPlaceTeam?.name ?? 'Last place'} finished last in the regular season but won the consolation bracket, so second-to-last took the loss.`
+              : 'Finished last in the regular season and did not win the consolation bracket.'}
+          </p>
+        </section>
       )}
 
       <section>

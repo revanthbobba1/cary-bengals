@@ -14,6 +14,8 @@ interface Props {
   // A bye has no away side, ever -- away is permanently null there even though home's box score
   // is real, so that can't be treated as "not synced yet" like it is for a normal matchup.
   isBye?: boolean
+  // True while the page is fetching another week's data.
+  loading?: boolean
   home: MatchupPlayerScore[] | null
   away: MatchupPlayerScore[] | null
 }
@@ -131,7 +133,19 @@ function PlayerList({ players }: { players: MatchupPlayerScore[] }) {
   )
 }
 
-export default function MatchupBoxScore({ homeName, awayName, isBye = false, home, away }: Props) {
+export default function MatchupBoxScore({
+  homeName,
+  awayName,
+  isBye = false,
+  loading = false,
+  home,
+  away,
+}: Props) {
+  // /schedule loads one week's players at a time, so right after switching weeks the new week's
+  // rows are still on their way; say so instead of claiming there is no breakdown.
+  if (loading && (home === null || (!isBye && away === null))) {
+    return <p className="text-sm text-gray-600 dark:text-gray-400">Loading box score…</p>
+  }
   if (isBye) {
     if (home === null) {
       return (

@@ -70,9 +70,22 @@ interface Built {
   matchupIds: Set<string>
 }
 
+// The fields of a game the brackets read (a full `Matchup` fits).
+export type BracketGame = Pick<
+  Matchup,
+  | 'id'
+  | 'week_number'
+  | 'is_bye'
+  | 'home_team_id'
+  | 'away_team_id'
+  | 'home_score'
+  | 'away_score'
+  | 'winner'
+>
+
 // `currentWeek` null means a finished past season (every week counts as started).
 export function buildBracketView(
-  matchups: Matchup[],
+  matchups: (BracketGame & Pick<Matchup, 'is_playoffs'>)[],
   currentWeek: number | null
 ): BracketView | null {
   // Teams come from the games themselves, not the teams table: a season's table can hold extra
@@ -92,10 +105,6 @@ export function buildBracketView(
   if (!matchups.some((m) => m.week_number === first)) return null
   if (currentWeek !== null && currentWeek < first) return null
 
-  const started = (week: number) => currentWeek === null || week <= currentWeek
-  const playable = (week: number) =>
-    matchups.filter((m) => m.week_number === week && !m.is_bye && m.away_team_id !== null)
-
   const seeds = seedOrder(
     teamIds,
     matchups
@@ -107,8 +116,25 @@ export function buildBracketView(
         awayScore: m.away_score!,
       }))
   )
+  return buildBracketFromSeeds(seeds, matchups, first, currentWeek)
+}
+
+// The brackets for a known regular-season seed order (best first) and the season's games. History
+// calls this directly with the standings order, since it has no regular-season games to seed from.
+export function buildBracketFromSeeds(
+  seeds: string[],
+  matchups: BracketGame[],
+  first: number,
+  currentWeek: number | null
+): BracketView | null {
+  if (seeds.length !== LEAGUE_TEAMS) return null
+
+  const started = (week: number) => currentWeek === null || week <= currentWeek
+  const playable = (week: number) =>
+    matchups.filter((m) => m.week_number === week && !m.is_bye && m.away_team_id !== null)
+
   const seedOf = (id: string) => seeds.indexOf(id) + 1
-  const involves = (m: Matchup, id: string) => m.home_team_id === id || m.away_team_id === id
+  const involves = (m: BracketGame, id: string) => m.home_team_id === id || m.away_team_id === id
 
   const teamSlot = (teamId: string, score: number | null, won: boolean): BracketSlot => ({
     teamId,
@@ -124,7 +150,7 @@ export function buildBracketView(
     score: null,
     won: false,
   })
-  const toMatch = (m: Matchup): BracketMatch => {
+  const toMatch = (m: BracketGame): BracketMatch => {
     const showScores = started(m.week_number)
     return {
       key: m.id,
@@ -132,13 +158,12 @@ export function buildBracketView(
       bottom: teamSlot(m.away_team_id!, showScores ? m.away_score : null, m.winner === 'AWAY'),
     }
   }
-  const winnerId = (m: Matchup) =>
+  const winnerId = (m: BracketGame) =>
     m.winner === 'HOME' ? m.home_team_id : m.winner === 'AWAY' ? m.away_team_id : null
 
   // One six-team bracket over `group` (best seed first); null if week one doesn't have its shape.
   const buildGroup = (group: string[]): Built | null => {
     const byeIds = group.slice(0, BYE_TEAMS)
-    const inGroup = new Set(group)
     const playingIds = new Set(group.slice(BYE_TEAMS))
 
     // Quarterfinals: exactly two games, both sides among the four non-bye seeds.
@@ -147,15 +172,19 @@ export function buildBracketView(
     )
     if (quarterGames.length !== (PLAYOFF_TEAMS - BYE_TEAMS) / 2) return null
 
+    // A semifinal is a bye team against a quarterfinal winner. Checking that (not just "a bye team
+    // plays someone in the group") keeps ESPN's default pairings, before the commissioner has
+    // arranged them, from being drawn as if they were the real bracket.
+    const quarterWinners = new Set(quarterGames.map(winnerId))
+    const isSemi = (m: BracketGame) => {
+      const [home, away] = [m.home_team_id, m.away_team_id!]
+      return (
+        (byeIds.includes(home) && quarterWinners.has(away)) ||
+        (byeIds.includes(away) && quarterWinners.has(home))
+      )
+    }
     const semiWeek = first + 1
-    const semiGames = started(semiWeek)
-      ? playable(semiWeek).filter(
-          (m) =>
-            inGroup.has(m.home_team_id) &&
-            inGroup.has(m.away_team_id!) &&
-            (byeIds.includes(m.home_team_id) || byeIds.includes(m.away_team_id!))
-        )
-      : []
+    const semiGames = started(semiWeek) ? playable(semiWeek).filter(isSemi) : []
     const semisKnown = semiGames.length === BYE_TEAMS
 
     // Draw order: the top seed's semifinal first, and the quarterfinal feeding it on that side,

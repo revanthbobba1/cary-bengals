@@ -28,6 +28,14 @@ other way. Bump it in a small PR, same workflow as any other change (feature
 branch off `develop`, PR, review, merge) — not a value to edit directly on
 `develop`.
 
+Bumping it also **retires last season's champion banner** on the home page. The banner
+(`champion` in `lib/home/homeData.ts`) is shown whenever the current season's final is decided, so it
+stays up all offseason (about when the next season's matchups first sync) and disappears when this
+constant moves to the new year, because the new season has no final yet. That is the point to remove
+it; there is no separate flag to flip. After the bump, confirm the banner is gone from the home page.
+If the commissioner wants it gone earlier, that is a code change to the banner's condition, not a
+setting.
+
 This is **not** sourced from ESPN itself — it's a plain hardcoded number a
 human has to remember to update. There is no automated detection of "the
 season changed."

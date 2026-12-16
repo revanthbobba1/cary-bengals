@@ -50,7 +50,7 @@ export default async function Page({ params }: { params: { slug: string } }) {
 
       <section>
         <h2 className="pb-3 text-xl font-bold text-ink dark:text-gray-100">Trophy case</h2>
-        {owner.titles.length === 0 && owner.runnerUps.length === 0 ? (
+        {owner.titles.length === 0 && owner.runnerUps.length === 0 && owner.losers.length === 0 ? (
           <p className="text-gray-600 dark:text-gray-400">No finals appearances yet.</p>
         ) : (
           <ul className="space-y-1 text-sm">
@@ -59,6 +59,9 @@ export default async function Page({ params }: { params: { slug: string } }) {
             ))}
             {owner.runnerUps.map((year) => (
               <li key={`r${year}`}>🥈 {year} runner-up</li>
+            ))}
+            {owner.losers.map((year) => (
+              <li key={`l${year}`}>🚽 {year} Loser</li>
             ))}
           </ul>
         )}

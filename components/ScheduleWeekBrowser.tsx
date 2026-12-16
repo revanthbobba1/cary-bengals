@@ -247,6 +247,7 @@ export default function ScheduleWeekBrowser({
                 }
               : undefined
           }
+          loading={isPending}
           allowExpand
         />
       </section>

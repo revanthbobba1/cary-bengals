@@ -19,6 +19,8 @@ interface Props {
   allowExpand?: boolean
   // Set only for a playoff week, to tell the brackets' games apart: ESPN flags every game that week
   // as a playoff game. Absent in a regular week (no tags).
+  // Another week's data is on its way (see MatchupBoxScore).
+  loading?: boolean
   playoffTags?: {
     playoffIds: Set<string>
     consolationIds: Set<string>
@@ -36,6 +38,7 @@ export default function MatchupList({
   teamLogoById,
   allowExpand = false,
   playoffTags,
+  loading = false,
 }: Props) {
   const [expandedMatchupId, setExpandedMatchupId] = useState<string | null>(null)
 
@@ -188,6 +191,7 @@ export default function MatchupList({
                   homeName={homeName}
                   awayName={awayName ?? ''}
                   isBye={matchup.is_bye}
+                  loading={loading}
                   home={matchup.home_player_scores}
                   away={matchup.away_player_scores}
                 />
