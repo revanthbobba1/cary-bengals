@@ -76,9 +76,18 @@ function TeamLine({
   )
 }
 
-function MatchupRow({ matchup }: { matchup: SnapshotMatchup }) {
+function MatchupRow({ matchup, inPlayoffs }: { matchup: SnapshotMatchup; inPlayoffs: boolean }) {
   return (
     <li className="py-3 first:pt-0 last:pb-0">
+      {inPlayoffs && !matchup.isBye && (
+        <p
+          className={`pb-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+            matchup.isPlayoffGame ? 'text-primary-600 dark:text-primary-400' : 'text-gray-400'
+          }`}
+        >
+          {matchup.isPlayoffGame ? 'Playoffs' : 'Consolation'}
+        </p>
+      )}
       <TeamLine
         name={matchup.homeName}
         logo={matchup.homeLogo}
@@ -86,7 +95,9 @@ function MatchupRow({ matchup }: { matchup: SnapshotMatchup }) {
         projected={matchup.homeProjected}
       />
       {matchup.isBye || matchup.awayName === null ? (
-        <p className="py-0.5 text-xs text-gray-400 dark:text-gray-500">Bye</p>
+        <p className="py-0.5 text-xs text-gray-400 dark:text-gray-500">
+          {inPlayoffs ? 'First-round bye' : 'Bye'}
+        </p>
       ) : (
         <TeamLine
           name={matchup.awayName}
@@ -103,17 +114,31 @@ function MatchupRow({ matchup }: { matchup: SnapshotMatchup }) {
 // stay level with each other.
 const listRowClasses = 'flex h-11 items-center'
 
+const playoffBadgeLabels = {
+  bye: { text: 'Bye', title: 'First-round bye' },
+  in: { text: 'Alive', title: 'Still in the playoff bracket' },
+  eliminated: { text: 'Out', title: 'Knocked out of the playoffs' },
+  missed: { text: 'Out', title: 'Missed the playoffs' },
+} as const
+
 const badgeLabels = {
   'clinched-bye': { text: 'Bye', title: 'Clinched a first-round bye' },
   clinched: { text: 'In', title: 'Clinched a playoff spot' },
   eliminated: { text: 'Out', title: 'Eliminated from playoff contention' },
 } as const
 
-function PlayoffBadge({ status }: { status: NonNullable<StandingsRow['odds']>['status'] }) {
+function PlayoffBadge({
+  status,
+}: {
+  status: NonNullable<StandingsRow['odds']>['status'] | NonNullable<StandingsRow['playoff']>
+}) {
   if (status === 'alive') return null
-  const { text, title } = badgeLabels[status]
+  const { text, title } =
+    status in playoffBadgeLabels
+      ? playoffBadgeLabels[status as keyof typeof playoffBadgeLabels]
+      : badgeLabels[status as keyof typeof badgeLabels]
   const color =
-    status === 'eliminated'
+    status === 'eliminated' || status === 'missed'
       ? 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'
       : 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
   return (
@@ -148,13 +173,17 @@ function StandingsList({ rows }: { rows: StandingsRow[] }) {
             <span className="block truncate font-medium text-ink dark:text-gray-100">
               {team.name}
             </span>
-            {team.odds && oddsSubtext(team.odds) && (
+            {!team.playoff && team.odds && oddsSubtext(team.odds) && (
               <span className="block truncate text-xs text-gray-500 dark:text-gray-400">
                 {oddsSubtext(team.odds)}
               </span>
             )}
           </span>
-          {team.odds && <PlayoffBadge status={team.odds.status} />}
+          {team.playoff ? (
+            <PlayoffBadge status={team.playoff} />
+          ) : (
+            team.odds && <PlayoffBadge status={team.odds.status} />
+          )}
           {team.streak && (
             <span
               className={`text-xs font-semibold tabular-nums ${
@@ -190,6 +219,7 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
     week,
     matchups,
     awards,
+    roundLabel,
   } = snapshot
   const videoId = getYoutubeVideoId(latestConference?.youtube_url)
   const conferenceImage =
@@ -296,7 +326,7 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
         </Section>
 
         <Section
-          title={week ? `Week ${week} Matchups` : 'Matchups'}
+          title={week ? `Week ${week} ${roundLabel ? `${roundLabel} ` : ''}Matchups` : 'Matchups'}
           href="/schedule"
           linkLabel="View full schedule"
           className="lg:col-span-4"
@@ -304,7 +334,7 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
           {matchups.length > 0 ? (
             <ul className="grid grid-cols-1 gap-x-8 divide-y divide-gray-100 dark:divide-gray-800 md:grid-cols-2 md:divide-y-0 md:gap-y-4">
               {matchups.map((matchup) => (
-                <MatchupRow key={matchup.id} matchup={matchup} />
+                <MatchupRow key={matchup.id} matchup={matchup} inPlayoffs={roundLabel !== null} />
               ))}
             </ul>
           ) : (

@@ -12,6 +12,12 @@ import { loadAwardMatchups } from '@/lib/awards/loadWeek'
 import type { PressConference } from '@/lib/types/pressConference'
 import type { TransactionItem } from '@/lib/types/transaction'
 import { computePlayoffOdds, type OddsGame, type TeamOdds } from '@/lib/playoffs/odds'
+import {
+  buildPlayoffPicture,
+  pairKey,
+  seedOrder,
+  type TeamPlayoffStatus,
+} from '@/lib/playoffs/currentBracket'
 import { SINGLE_WEEK_PLAYOFFS_FROM } from '@/lib/history/recordsData'
 import {
   buildHistoryMoments,
@@ -33,6 +39,8 @@ export interface StandingsRow {
   streak?: { kind: 'W' | 'L'; length: number }
   // Playoff picture from the remaining regular-season schedule; absent before the schedule syncs.
   odds?: Omit<TeamOdds, 'teamId'>
+  // Once the playoffs start: where the team stands in the bracket. Absent before then.
+  playoff?: TeamPlayoffStatus
 }
 
 export interface SnapshotMatchup {
@@ -46,6 +54,8 @@ export interface SnapshotMatchup {
   homeProjected: number | null
   awayProjected: number | null
   isBye: boolean
+  // A playoff game between two teams still in the bracket (the rest of the week is consolation).
+  isPlayoffGame: boolean
 }
 
 export interface PollRow {
@@ -92,6 +102,8 @@ export interface HomeSnapshot {
   matchups: SnapshotMatchup[]
   // Awards for the last completed week (current week - 1); null early in the season.
   awards: WeekAwards | null
+  // Current playoff round ("Quarterfinals"); null outside the playoffs.
+  roundLabel: string | null
 }
 
 function hasSupabase() {
@@ -179,9 +191,11 @@ async function loadStandingsAndMatchups(season: number): Promise<{
   week: number | null
   matchups: SnapshotMatchup[]
   awards: WeekAwards | null
+  // "Quarterfinals" etc. while the playoffs are on and the bracket could be worked out; else null.
+  roundLabel: string | null
 }> {
   if (!hasSupabase()) {
-    return { standings: [], week: null, matchups: [], awards: null }
+    return { standings: [], week: null, matchups: [], awards: null, roundLabel: null }
   }
   const supabase = createPublicClient()
 
@@ -199,7 +213,7 @@ async function loadStandingsAndMatchups(season: number): Promise<{
     // playoff odds simulate.
     supabase
       .from('matchups')
-      .select('home_team_id, away_team_id, home_score, away_score, winner')
+      .select('week_number, home_team_id, away_team_id, home_score, away_score, winner')
       .eq('season_year', season)
       .eq('is_playoffs', false)
       .eq('is_bye', false),
@@ -267,7 +281,7 @@ async function loadStandingsAndMatchups(season: number): Promise<{
     )
 
   const week = stateResult.data?.current_week ?? null
-  if (week === null) return { standings, week, matchups: [], awards: null }
+  if (week === null) return { standings, week, matchups: [], awards: null, roundLabel: null }
 
   const [matchupResult, pastResult] = await Promise.all([
     supabase
@@ -330,6 +344,35 @@ async function loadStandingsAndMatchups(season: number): Promise<{
     return length >= MIN_STREAK ? { ...team, streak: { kind: last, length } } : team
   })
 
+  // Playoffs: the first playoff week is the one after the last regular-season week. Seeds come
+  // from regular-season games only, so playoff results can't reshuffle them.
+  const firstPlayoffWeek = Math.max(0, ...(scheduleResult.data ?? []).map((m) => m.week_number)) + 1
+  const picture =
+    scheduleResult.error || week < firstPlayoffWeek
+      ? null
+      : buildPlayoffPicture(
+          seedOrder(
+            teams.map((t) => t.id),
+            games.filter((g) => g.isFinal)
+          ),
+          [
+            // Earlier playoff weeks (byes are already excluded from this query).
+            ...(pastResult.data ?? [])
+              .filter((m) => m.week_number >= firstPlayoffWeek)
+              .map((m) => ({ ...m, week: m.week_number, isBye: false })),
+            ...(matchupRows ?? []).map((m) => ({ ...m, week, isBye: m.is_bye })),
+          ].map((m) => ({
+            week: m.week,
+            isBye: m.isBye,
+            homeTeamId: m.home_team_id,
+            awayTeamId: m.away_team_id,
+            homeScore: Number(m.home_score),
+            awayScore: m.away_score === null ? null : Number(m.away_score),
+          })),
+          firstPlayoffWeek,
+          week
+        )
+
   const matchups = (matchupRows ?? []).map((m) => ({
     id: m.id,
     homeName: nameById.get(m.home_team_id) ?? 'Unknown Team',
@@ -341,8 +384,21 @@ async function loadStandingsAndMatchups(season: number): Promise<{
     homeProjected: m.home_projected_score,
     awayProjected: m.away_projected_score,
     isBye: m.is_bye,
+    isPlayoffGame:
+      !!picture &&
+      !!m.away_team_id &&
+      picture.playoffPairs.has(pairKey(m.home_team_id, m.away_team_id)),
   }))
-  return { standings: standingsWithStreaks, week, matchups, awards }
+  return {
+    standings: standingsWithStreaks.map((t) => ({
+      ...t,
+      playoff: picture?.statusByTeam.get(t.id),
+    })),
+    week,
+    matchups,
+    awards,
+    roundLabel: picture?.roundLabel ?? null,
+  }
 }
 
 const TRANSACTION_LIMIT = 5
@@ -476,6 +532,7 @@ export async function loadHomeSnapshot(): Promise<HomeSnapshot> {
       week: null,
       matchups: [] as SnapshotMatchup[],
       awards: null as WeekAwards | null,
+      roundLabel: null as string | null,
     }),
     settle(
       'transactions',
