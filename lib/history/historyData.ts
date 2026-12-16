@@ -8,6 +8,8 @@
 import { createPublicClient } from '@/lib/supabase/public'
 import { teamLogoOrAvatar, normalizeName } from '@/lib/memberAvatar'
 import { inferBracket, type Bracket, type PlayoffRow } from '@/lib/history/bracket'
+import { buildBracketFromSeeds } from '@/lib/playoffs/bracketView'
+import { buildLoserView, type LoserView } from '@/lib/playoffs/consolation'
 
 // PostgREST's default max rows per response. Hitting it exactly means rows were probably cut off.
 const MAX_ROWS = 1000
@@ -42,6 +44,8 @@ export interface TeamInfo {
 export interface SeasonResult {
   season: number
   bracket: Bracket | null
+  // Who took the last-place punishment; null when the season's shape doesn't allow working it out.
+  loser: LoserView | null
 }
 
 export interface HistoryBase {
@@ -66,6 +70,8 @@ export interface OwnerSummary {
   pointsAgainst: number
   titles: number[]
   runnerUps: number[]
+  // Seasons they took the last-place punishment ("the Loser").
+  losers: number[]
   playoffAppearances: number
   // Regular-season standings rank across seasons.
   bestRank: number
@@ -108,7 +114,7 @@ export async function loadHistoryBase(): Promise<HistoryBase | null> {
     supabase
       .from('matchups')
       .select(
-        'season_year, week_number, is_bye, home_team_id, away_team_id, home_score, away_score, winner'
+        'id, season_year, week_number, is_bye, home_team_id, away_team_id, home_score, away_score, winner'
       )
       .eq('is_playoffs', true)
       .limit(MAX_ROWS),
@@ -155,6 +161,36 @@ export async function loadHistoryBase(): Promise<HistoryBase | null> {
 
   const seasons = [...new Set(teamSeasons.map((row) => row.season_year))].sort((a, b) => b - a)
   const results: Record<number, SeasonResult> = {}
+
+  // The season's "Loser": last in the regular season unless they won the consolation bracket (see
+  // lib/playoffs/consolation.ts). Seeds are the regular-season standings; null for a season whose
+  // playoffs don't have the 12-team shape (2019-2020).
+  const findLoser = (season: number): LoserView | null => {
+    const games = (playoffsResult.data ?? [])
+      .filter((row) => row.season_year === season)
+      .map((row) => ({
+        id: row.id,
+        week_number: row.week_number,
+        is_bye: row.is_bye,
+        home_team_id: row.home_team_id,
+        away_team_id: row.away_team_id,
+        home_score: num(row.home_score),
+        away_score: row.away_team_id === null ? null : num(row.away_score),
+        winner: row.winner,
+      }))
+    if (games.length === 0) return null
+    const seeds = teamSeasons
+      .filter((row) => row.season_year === season)
+      .sort((a, b) => a.standings_rank - b.standings_rank)
+      .map((row) => row.team_id)
+    const view = buildBracketFromSeeds(
+      seeds,
+      games,
+      Math.min(...games.map((g) => g.week_number)),
+      null
+    )
+    return view ? buildLoserView(view) : null
+  }
   for (const season of seasons) {
     const rows = (playoffsResult.data ?? [])
       .filter((row) => row.season_year === season)
@@ -169,7 +205,7 @@ export async function loadHistoryBase(): Promise<HistoryBase | null> {
           winner: row.winner,
         })
       )
-    results[season] = { season, bracket: inferBracket(rows) }
+    results[season] = { season, bracket: inferBracket(rows), loser: findLoser(season) }
   }
 
   return { seasons, teamSeasons, teamsById, results }
@@ -195,6 +231,7 @@ export function summarizeOwners(base: HistoryBase): OwnerSummary[] {
       pointsAgainst: 0,
       titles: [],
       runnerUps: [],
+      losers: [],
       playoffAppearances: 0,
       bestRank: Number.POSITIVE_INFINITY,
       worstRank: 0,
@@ -208,6 +245,9 @@ export function summarizeOwners(base: HistoryBase): OwnerSummary[] {
     summary.bestRank = Math.min(summary.bestRank, row.standings_rank)
     summary.worstRank = Math.max(summary.worstRank, row.standings_rank)
 
+    if (base.results[row.season_year]?.loser?.loserId === row.team_id) {
+      summary.losers.push(row.season_year)
+    }
     const bracket = base.results[row.season_year]?.bracket
     if (bracket) {
       if (bracket.playoffTeamIds.includes(row.team_id)) summary.playoffAppearances += 1
