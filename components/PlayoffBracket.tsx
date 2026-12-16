@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react'
 import TeamLogo from '@/components/TeamLogo'
-import type { BracketMatch, BracketSlot, BracketView } from '@/lib/playoffs/bracketView'
+import type { BracketMatch, BracketSlot, BracketRound } from '@/lib/playoffs/bracketView'
 
 interface Props {
-  view: BracketView
+  rounds: BracketRound[]
   teamNameById: Record<string, string>
   teamLogoById: Record<string, string | null>
   // The round for the week being viewed gets an accent so the bracket and the list agree.
@@ -63,9 +63,14 @@ function Bye({ slot, style, ...names }: { slot: BracketSlot; style: CSSPropertie
 // seed's on the bottom, the two quarterfinals between them, each semifinal centred beside the two
 // cards that feed it, and the final centred on the whole thing. Scrolls sideways on a phone
 // instead of squashing names. (Rows start at 2: row 1 holds the round headings.)
-export default function PlayoffBracket({ view, teamNameById, teamLogoById, highlightWeek }: Props) {
+export default function PlayoffBracket({
+  rounds,
+  teamNameById,
+  teamLogoById,
+  highlightWeek,
+}: Props) {
   const names = { teamNameById, teamLogoById }
-  const [quarters, semis, final] = view.rounds
+  const [quarters, semis, final] = rounds
   const cell = (column: number, row: number, span = 1): CSSProperties => ({
     gridColumn: column,
     gridRow: `${row} / span ${span}`,
@@ -74,7 +79,7 @@ export default function PlayoffBracket({ view, teamNameById, teamLogoById, highl
   return (
     <div className="overflow-x-auto pb-2">
       <div className="grid min-w-[44rem] grid-cols-3 gap-x-6 gap-y-3">
-        {view.rounds.map((round, i) => (
+        {rounds.map((round, i) => (
           <h3
             key={round.week}
             style={cell(i + 1, 1)}
