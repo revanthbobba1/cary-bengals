@@ -12,6 +12,13 @@ import { loadAwardMatchups } from '@/lib/awards/loadWeek'
 import type { PressConference } from '@/lib/types/pressConference'
 import type { TransactionItem } from '@/lib/types/transaction'
 import { computePlayoffOdds, type OddsGame, type TeamOdds } from '@/lib/playoffs/odds'
+import {
+  buildPlayoffPicture,
+  pairKey,
+  seedOrder,
+  type TeamPlayoffStatus,
+} from '@/lib/playoffs/currentBracket'
+import { buildBracketView } from '@/lib/playoffs/bracketView'
 import { SINGLE_WEEK_PLAYOFFS_FROM } from '@/lib/history/recordsData'
 import {
   buildHistoryMoments,
@@ -33,6 +40,8 @@ export interface StandingsRow {
   streak?: { kind: 'W' | 'L'; length: number }
   // Playoff picture from the remaining regular-season schedule; absent before the schedule syncs.
   odds?: Omit<TeamOdds, 'teamId'>
+  // Once the playoffs start: where the team stands in the bracket. Absent before then.
+  playoff?: TeamPlayoffStatus
 }
 
 export interface SnapshotMatchup {
@@ -46,6 +55,21 @@ export interface SnapshotMatchup {
   homeProjected: number | null
   awayProjected: number | null
   isBye: boolean
+  // A playoff game between two teams still in the bracket (the rest of the week is consolation).
+  isPlayoffGame: boolean
+  // ESPN's week-one game between seeds 7 and 8, who are on a bye in the consolation bracket.
+  isConsolationBye: boolean
+}
+
+export interface SnapshotChampion {
+  season: number
+  // The championship week, for the banner's link to that week on /schedule.
+  finalWeek: number
+  name: string
+  logo: string | null
+  score: number | null
+  runnerUpName: string
+  runnerUpScore: number | null
 }
 
 export interface PollRow {
@@ -92,6 +116,10 @@ export interface HomeSnapshot {
   matchups: SnapshotMatchup[]
   // Awards for the last completed week (current week - 1); null early in the season.
   awards: WeekAwards | null
+  // Current playoff round ("Quarterfinals"); null outside the playoffs.
+  roundLabel: string | null
+  // Set once the final is decided; the home page banner shows until the season rollover.
+  champion: SnapshotChampion | null
 }
 
 function hasSupabase() {
@@ -179,9 +207,19 @@ async function loadStandingsAndMatchups(season: number): Promise<{
   week: number | null
   matchups: SnapshotMatchup[]
   awards: WeekAwards | null
+  // "Quarterfinals" etc. while the playoffs are on and the bracket could be worked out; else null.
+  roundLabel: string | null
+  champion: SnapshotChampion | null
 }> {
   if (!hasSupabase()) {
-    return { standings: [], week: null, matchups: [], awards: null }
+    return {
+      standings: [],
+      week: null,
+      matchups: [],
+      awards: null,
+      roundLabel: null,
+      champion: null,
+    }
   }
   const supabase = createPublicClient()
 
@@ -199,7 +237,7 @@ async function loadStandingsAndMatchups(season: number): Promise<{
     // playoff odds simulate.
     supabase
       .from('matchups')
-      .select('home_team_id, away_team_id, home_score, away_score, winner')
+      .select('week_number, home_team_id, away_team_id, home_score, away_score, winner')
       .eq('season_year', season)
       .eq('is_playoffs', false)
       .eq('is_bye', false),
@@ -267,7 +305,9 @@ async function loadStandingsAndMatchups(season: number): Promise<{
     )
 
   const week = stateResult.data?.current_week ?? null
-  if (week === null) return { standings, week, matchups: [], awards: null }
+  if (week === null) {
+    return { standings, week, matchups: [], awards: null, roundLabel: null, champion: null }
+  }
 
   const [matchupResult, pastResult] = await Promise.all([
     supabase
@@ -330,6 +370,36 @@ async function loadStandingsAndMatchups(season: number): Promise<{
     return length >= MIN_STREAK ? { ...team, streak: { kind: last, length } } : team
   })
 
+  // Playoffs: the first playoff week is the one after the last regular-season week. Seeds come
+  // from regular-season games only, so playoff results can't reshuffle them.
+  const firstPlayoffWeek = Math.max(0, ...(scheduleResult.data ?? []).map((m) => m.week_number)) + 1
+  const seeds = seedOrder(
+    teams.map((t) => t.id),
+    games.filter((g) => g.isFinal)
+  )
+  const picture =
+    scheduleResult.error || week < firstPlayoffWeek
+      ? null
+      : buildPlayoffPicture(
+          seeds,
+          [
+            // Earlier playoff weeks (byes are already excluded from this query).
+            ...(pastResult.data ?? [])
+              .filter((m) => m.week_number >= firstPlayoffWeek)
+              .map((m) => ({ ...m, week: m.week_number, isBye: false })),
+            ...(matchupRows ?? []).map((m) => ({ ...m, week, isBye: m.is_bye })),
+          ].map((m) => ({
+            week: m.week,
+            isBye: m.isBye,
+            homeTeamId: m.home_team_id,
+            awayTeamId: m.away_team_id,
+            homeScore: Number(m.home_score),
+            awayScore: m.away_score === null ? null : Number(m.away_score),
+          })),
+          firstPlayoffWeek,
+          week
+        )
+
   const matchups = (matchupRows ?? []).map((m) => ({
     id: m.id,
     homeName: nameById.get(m.home_team_id) ?? 'Unknown Team',
@@ -341,8 +411,70 @@ async function loadStandingsAndMatchups(season: number): Promise<{
     homeProjected: m.home_projected_score,
     awayProjected: m.away_projected_score,
     isBye: m.is_bye,
+    isPlayoffGame:
+      !!picture &&
+      !!m.away_team_id &&
+      picture.playoffPairs.has(pairKey(m.home_team_id, m.away_team_id)),
+    // ESPN's week-one game between seeds 7 and 8, who are on a bye in the consolation bracket.
+    isConsolationBye:
+      !!picture &&
+      week === firstPlayoffWeek &&
+      !!m.away_team_id &&
+      seeds.length >= 8 &&
+      pairKey(m.home_team_id, m.away_team_id) === pairKey(seeds[6], seeds[7]),
   }))
-  return { standings: standingsWithStreaks, week, matchups, awards }
+  // Gated on the playoff weeks, not on `picture`, so the banner doesn't hinge on the current
+  // week's bracket shape staying intact all offseason.
+  const champion =
+    week >= firstPlayoffWeek ? await loadChampion(supabase, season, nameById, logoById) : null
+  return {
+    standings: standingsWithStreaks.map((t) => ({
+      ...t,
+      playoff: picture?.statusByTeam.get(t.id),
+    })),
+    week,
+    matchups,
+    awards,
+    roundLabel: picture?.roundLabel ?? null,
+    champion,
+  }
+}
+
+// The champion once the final is decided; null before then (and if the bracket can't be worked
+// out). The banner built from this lives until the season rollover bumps `currentSeason`, which
+// makes this function look at a new season with no final yet.
+async function loadChampion(
+  supabase: ReturnType<typeof createPublicClient>,
+  season: number,
+  nameById: Map<string, string>,
+  logoById: Map<string, string | null>
+): Promise<SnapshotChampion | null> {
+  // The whole season (~110 rows): seeds need the regular season, the final needs the playoffs.
+  const { data, error } = await supabase
+    .from('matchups')
+    .select(
+      'id, week_number, is_playoffs, is_bye, home_team_id, away_team_id, home_score, away_score, winner'
+    )
+    .eq('season_year', season)
+  if (error || !data) {
+    if (error) console.error('Failed to load matchups for the champion banner:', error)
+    return null
+  }
+  // `null` for the current week: only a decided final counts, whatever week ESPN reports now.
+  const finalRound = buildBracketView(data, null)?.rounds[2]
+  const final = finalRound?.matches[0]
+  const winner = [final?.top, final?.bottom].find((slot) => slot?.won)
+  const runnerUp = [final?.top, final?.bottom].find((slot) => slot && !slot.won)
+  if (!finalRound || !winner?.teamId || !runnerUp?.teamId) return null
+  return {
+    season,
+    finalWeek: finalRound.week,
+    name: nameById.get(winner.teamId) ?? 'Unknown Team',
+    logo: logoById.get(winner.teamId) ?? null,
+    score: winner.score,
+    runnerUpName: nameById.get(runnerUp.teamId) ?? 'Unknown Team',
+    runnerUpScore: runnerUp.score,
+  }
 }
 
 const TRANSACTION_LIMIT = 5
@@ -476,6 +608,8 @@ export async function loadHomeSnapshot(): Promise<HomeSnapshot> {
       week: null,
       matchups: [] as SnapshotMatchup[],
       awards: null as WeekAwards | null,
+      roundLabel: null as string | null,
+      champion: null as SnapshotChampion | null,
     }),
     settle(
       'transactions',

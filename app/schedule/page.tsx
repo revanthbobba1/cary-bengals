@@ -33,13 +33,16 @@ export default async function Page({
     typeof searchParams.season === 'string' ? Number(searchParams.season) : Number.NaN
   const season = seasons.includes(rawSeason) ? rawSeason : currentSeason
 
-  const { currentWeek, teamNameById, teamLogoById, matchups } = await loadScheduleData(season)
-
   // An explicit empty value (`?week=`) must not silently become week 0 -- `Number('')` is `0`,
   // not `NaN`, so it would otherwise pass straight through as if week 0 had been requested.
   const rawWeek = typeof searchParams.week === 'string' ? searchParams.week : ''
   const parsedWeek = rawWeek !== '' ? Number(rawWeek) : Number.NaN
   const initialWeek = Number.isFinite(parsedWeek) ? parsedWeek : null
+
+  // Box-score rows are loaded for the viewed week only; picking another week re-runs this.
+  const { currentWeek, teamNameById, teamLogoById, matchups } = await loadScheduleData(season, {
+    playerScoresForWeek: initialWeek,
+  })
 
   return (
     <div className="container pb-12">

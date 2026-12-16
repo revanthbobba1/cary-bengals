@@ -66,7 +66,9 @@ function TeamLine({
       </span>
       <span className="flex items-baseline gap-2 tabular-nums">
         {projected !== null && (
-          <span className="text-xs text-gray-400 dark:text-gray-500">proj {projected}</span>
+          <span className="whitespace-nowrap text-xs text-gray-400 dark:text-gray-500">
+            proj {projected}
+          </span>
         )}
         {score !== null && (
           <span className="font-semibold text-ink dark:text-gray-100">{score}</span>
@@ -76,17 +78,43 @@ function TeamLine({
   )
 }
 
-function MatchupRow({ matchup }: { matchup: SnapshotMatchup }) {
+const playoffGroup = (m: SnapshotMatchup, inPlayoffs: boolean) =>
+  !inPlayoffs ? 0 : m.isBye ? 1 : m.isPlayoffGame ? 0 : 2
+
+function MatchupRow({ matchup, inPlayoffs }: { matchup: SnapshotMatchup; inPlayoffs: boolean }) {
   return (
-    <li className="py-3 first:pt-0 last:pb-0">
+    // On md+ the grid has two columns, so the first TWO items start a row and both drop the top
+    // padding (first:pt-0 alone left the right-hand card a step lower than the left one).
+    <li className="py-3 first:pt-0 last:pb-0 md:[&:nth-child(2)]:pt-0">
+      {/* Every playoff-week row gets the same one-line label (byes included), so the first team
+          name sits at the same height in every card. */}
+      {inPlayoffs && (
+        <p
+          className={`pb-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+            matchup.isPlayoffGame && !matchup.isBye
+              ? 'text-primary-600 dark:text-primary-400'
+              : 'text-gray-400'
+          }`}
+        >
+          {matchup.isBye
+            ? 'First-round bye'
+            : matchup.isPlayoffGame
+              ? 'Playoffs'
+              : matchup.isConsolationBye
+                ? 'Consolation · seeds 7 & 8 on a bye, not counted'
+                : 'Consolation'}
+        </p>
+      )}
       <TeamLine
         name={matchup.homeName}
         logo={matchup.homeLogo}
-        score={matchup.homeScore}
-        projected={matchup.homeProjected}
+        // A bye team isn't playing, so its 0 score and projection would be misleading.
+        score={matchup.isBye ? null : matchup.homeScore}
+        projected={matchup.isBye ? null : matchup.homeProjected}
       />
       {matchup.isBye || matchup.awayName === null ? (
-        <p className="py-0.5 text-xs text-gray-400 dark:text-gray-500">Bye</p>
+        // The playoff label above already says "First-round bye".
+        !inPlayoffs && <p className="py-0.5 text-xs text-gray-400 dark:text-gray-500">Bye</p>
       ) : (
         <TeamLine
           name={matchup.awayName}
@@ -103,17 +131,31 @@ function MatchupRow({ matchup }: { matchup: SnapshotMatchup }) {
 // stay level with each other.
 const listRowClasses = 'flex h-11 items-center'
 
+const playoffBadgeLabels = {
+  bye: { text: 'Bye', title: 'First-round bye' },
+  in: { text: 'Alive', title: 'Still in the playoff bracket' },
+  knockedOut: { text: 'Out', title: 'Knocked out of the playoffs' },
+  missed: { text: 'Out', title: 'Missed the playoffs' },
+} as const
+
 const badgeLabels = {
   'clinched-bye': { text: 'Bye', title: 'Clinched a first-round bye' },
   clinched: { text: 'In', title: 'Clinched a playoff spot' },
   eliminated: { text: 'Out', title: 'Eliminated from playoff contention' },
 } as const
 
-function PlayoffBadge({ status }: { status: NonNullable<StandingsRow['odds']>['status'] }) {
+function PlayoffBadge({
+  status,
+}: {
+  status: NonNullable<StandingsRow['odds']>['status'] | NonNullable<StandingsRow['playoff']>
+}) {
   if (status === 'alive') return null
-  const { text, title } = badgeLabels[status]
+  const { text, title } =
+    status in playoffBadgeLabels
+      ? playoffBadgeLabels[status as keyof typeof playoffBadgeLabels]
+      : badgeLabels[status as keyof typeof badgeLabels]
   const color =
-    status === 'eliminated'
+    status === 'eliminated' || status === 'knockedOut' || status === 'missed'
       ? 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'
       : 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
   return (
@@ -148,13 +190,17 @@ function StandingsList({ rows }: { rows: StandingsRow[] }) {
             <span className="block truncate font-medium text-ink dark:text-gray-100">
               {team.name}
             </span>
-            {team.odds && oddsSubtext(team.odds) && (
+            {!team.playoff && team.odds && oddsSubtext(team.odds) && (
               <span className="block truncate text-xs text-gray-500 dark:text-gray-400">
                 {oddsSubtext(team.odds)}
               </span>
             )}
           </span>
-          {team.odds && <PlayoffBadge status={team.odds.status} />}
+          {team.playoff ? (
+            <PlayoffBadge status={team.playoff} />
+          ) : (
+            team.odds && <PlayoffBadge status={team.odds.status} />
+          )}
           {team.streak && (
             <span
               className={`text-xs font-semibold tabular-nums ${
@@ -190,6 +236,8 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
     week,
     matchups,
     awards,
+    roundLabel,
+    champion,
   } = snapshot
   const videoId = getYoutubeVideoId(latestConference?.youtube_url)
   const conferenceImage =
@@ -205,6 +253,36 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
           {siteMetadata.description}
         </p>
       </div>
+
+      {/* Shown once the final is decided and lasts until the season rollover bumps
+          `currentSeason` (see the season-rollover skill). */}
+      {champion && (
+        <Link
+          href={`/schedule?week=${champion.finalWeek}`}
+          className={`group mb-6 flex items-center gap-4 rounded-card border border-primary-500/40 bg-primary-500/10 px-5 py-4 transition-colors hover:bg-primary-500/20 ${focusRingClasses}`}
+        >
+          <span className="text-4xl" aria-hidden>
+            🏆
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary-600 dark:text-primary-400">
+              {champion.season} champion
+            </p>
+            <p className="flex items-center gap-2 text-2xl font-bold text-ink dark:text-gray-100">
+              <TeamLogo src={champion.logo} />
+              <span className="truncate">{champion.name}</span>
+            </p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              {champion.score !== null && champion.runnerUpScore !== null
+                ? `Beat ${champion.runnerUpName} ${champion.score.toFixed(2)} to ${champion.runnerUpScore.toFixed(2)}`
+                : `Beat ${champion.runnerUpName} in the final`}
+            </p>
+          </div>
+          <span className="ml-auto shrink-0 text-sm font-medium text-primary-600 group-hover:underline dark:text-primary-400">
+            See the final →
+          </span>
+        </Link>
+      )}
 
       {/* 6 columns so the bottom row can be two equal halves (standings | poll). */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-6">
@@ -296,16 +374,24 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
         </Section>
 
         <Section
-          title={week ? `Week ${week} Matchups` : 'Matchups'}
+          title={week ? `Week ${week} ${roundLabel ? `${roundLabel} ` : ''}Matchups` : 'Matchups'}
           href="/schedule"
           linkLabel="View full schedule"
           className="lg:col-span-4"
         >
           {matchups.length > 0 ? (
             <ul className="grid grid-cols-1 gap-x-8 divide-y divide-gray-100 dark:divide-gray-800 md:grid-cols-2 md:divide-y-0 md:gap-y-4">
-              {matchups.map((matchup) => (
-                <MatchupRow key={matchup.id} matchup={matchup} />
-              ))}
+              {/* In the playoffs, playoff games first, then byes, then consolation, so each row of
+                  the two-column grid holds like with like. The sort is stable, so ESPN's order
+                  holds within a group. */}
+              {[...matchups]
+                .sort(
+                  (a, b) =>
+                    playoffGroup(a, roundLabel !== null) - playoffGroup(b, roundLabel !== null)
+                )
+                .map((matchup) => (
+                  <MatchupRow key={matchup.id} matchup={matchup} inPlayoffs={roundLabel !== null} />
+                ))}
             </ul>
           ) : (
             <Empty>No matchups synced for this week yet.</Empty>

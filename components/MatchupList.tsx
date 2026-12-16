@@ -17,6 +17,16 @@ interface Props {
   // Default false: /admin/poll's "last week's matchups" preview is a quick glance while ranking,
   // not a play-by-play view, so it renders plain rows. Only /schedule opts in.
   allowExpand?: boolean
+  // Set only for a playoff week, to tell the brackets' games apart: ESPN flags every game that week
+  // as a playoff game. Absent in a regular week (no tags).
+  // Another week's data is on its way (see MatchupBoxScore).
+  loading?: boolean
+  playoffTags?: {
+    playoffIds: Set<string>
+    consolationIds: Set<string>
+    // ESPN's week-one game between seeds 7 and 8, who are really on a bye.
+    ignoredIds: Set<string>
+  }
 }
 
 // Rendered by /schedule (one week at a time, via ScheduleWeekBrowser) and /admin/poll's "last
@@ -27,6 +37,8 @@ export default function MatchupList({
   teamNameById,
   teamLogoById,
   allowExpand = false,
+  playoffTags,
+  loading = false,
 }: Props) {
   const [expandedMatchupId, setExpandedMatchupId] = useState<string | null>(null)
 
@@ -90,12 +102,13 @@ export default function MatchupList({
             <div
               className={`shrink-0 rounded-md px-2 py-1 text-center transition-colors duration-1000 ${isScoreFlashing ? 'bg-yellow-100 dark:bg-yellow-900/30' : ''}`}
             >
+              {/* A bye has no game: ESPN reports 0.00 for it, which reads like a real score. */}
               <p className="font-mono text-base tabular-nums text-ink dark:text-gray-100">
                 {matchup.is_bye || matchup.away_score === null
-                  ? matchup.home_score.toFixed(2)
+                  ? '—'
                   : `${matchup.home_score.toFixed(2)} – ${matchup.away_score.toFixed(2)}`}
               </p>
-              {hasProjection && (
+              {hasProjection && !matchup.is_bye && (
                 <p className="font-mono text-xs tabular-nums text-gray-400 dark:text-gray-500">
                   {/* Non-null: hasProjection already confirmed both sides are non-null above. */}
                   Proj {matchup.home_projected_score!.toFixed(1)} –{' '}
@@ -109,7 +122,9 @@ export default function MatchupList({
               <p
                 className={`flex items-center justify-end gap-1.5 truncate text-base ${awayWon ? 'font-semibold text-ink dark:text-gray-100' : 'text-gray-600 dark:text-gray-400'}`}
               >
-                <span className="truncate">{matchup.is_bye ? 'BYE' : awayName}</span>
+                <span className="truncate">
+                  {matchup.is_bye ? (playoffTags ? 'FIRST-ROUND BYE' : 'BYE') : awayName}
+                </span>
                 {!matchup.is_bye && (
                   <TeamLogo
                     src={matchup.away_team_id ? (teamLogoById[matchup.away_team_id] ?? null) : null}
@@ -130,6 +145,23 @@ export default function MatchupList({
             key={matchup.id}
             className="rounded-card border border-gray-200 bg-white shadow-card dark:border-gray-800 dark:bg-gray-900 dark:shadow-card-dark"
           >
+            {playoffTags && !matchup.is_bye && (
+              <p
+                className={`px-6 pt-3 text-[10px] font-semibold uppercase tracking-wide ${
+                  playoffTags.playoffIds.has(matchup.id)
+                    ? 'text-primary-500'
+                    : 'text-gray-400 dark:text-gray-500'
+                }`}
+              >
+                {playoffTags.playoffIds.has(matchup.id)
+                  ? 'Playoffs'
+                  : playoffTags.consolationIds.has(matchup.id)
+                    ? 'Consolation bracket'
+                    : playoffTags.ignoredIds.has(matchup.id)
+                      ? 'Seeds 7 & 8 are on a bye · not counted'
+                      : 'Other consolation game'}
+              </p>
+            )}
             {allowExpand ? (
               <button
                 type="button"
@@ -159,6 +191,7 @@ export default function MatchupList({
                   homeName={homeName}
                   awayName={awayName ?? ''}
                   isBye={matchup.is_bye}
+                  loading={loading}
                   home={matchup.home_player_scores}
                   away={matchup.away_player_scores}
                 />

@@ -14,6 +14,8 @@ interface Props {
   // A bye has no away side, ever -- away is permanently null there even though home's box score
   // is real, so that can't be treated as "not synced yet" like it is for a normal matchup.
   isBye?: boolean
+  // True while the page is fetching another week's data.
+  loading?: boolean
   home: MatchupPlayerScore[] | null
   away: MatchupPlayerScore[] | null
 }
@@ -44,7 +46,10 @@ function PlayerLine({
 }) {
   const statLine = formatStatBreakdown(player.stat_breakdown)
   return (
-    <li className="flex items-center justify-between gap-4">
+    // A fixed row height with the name and the slot/points on the same first line: rows used to
+    // grow with whatever was tallest in them (a status pill, a stat line), so the two rosters
+    // drifted out of line with each other down the page.
+    <li className="flex h-9 items-start justify-between gap-4">
       <span className="min-w-0">
         <span className="block truncate">{player.player_name}</span>
         {/* Always rendered, even with no stats, so every row reserves the same two-line
@@ -88,7 +93,7 @@ function PlayerList({ players }: { players: MatchupPlayerScore[] }) {
           <ul className="mb-3 space-y-1 text-sm">
             {starters.map((p) => (
               <PlayerLine key={p.id} player={p}>
-                <span className="flex shrink-0 items-center gap-2 whitespace-nowrap text-gray-500 dark:text-gray-400">
+                <span className="flex h-5 shrink-0 items-center gap-2 whitespace-nowrap text-gray-500 dark:text-gray-400">
                   {p.lineup_slot} · {p.pro_team}
                   {p.availability ? (
                     <Availability player={p} />
@@ -110,7 +115,7 @@ function PlayerList({ players }: { players: MatchupPlayerScore[] }) {
           <ul className="space-y-1 text-sm text-gray-600 dark:text-gray-400">
             {bench.map((p) => (
               <PlayerLine key={p.id} player={p}>
-                <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+                <span className="flex h-5 shrink-0 items-center gap-2 whitespace-nowrap">
                   {p.position} · {p.pro_team}
                   {isOnIR(p.lineup_slot) && <IRBadge />}
                   {p.availability ? (
@@ -128,7 +133,19 @@ function PlayerList({ players }: { players: MatchupPlayerScore[] }) {
   )
 }
 
-export default function MatchupBoxScore({ homeName, awayName, isBye = false, home, away }: Props) {
+export default function MatchupBoxScore({
+  homeName,
+  awayName,
+  isBye = false,
+  loading = false,
+  home,
+  away,
+}: Props) {
+  // /schedule loads one week's players at a time, so right after switching weeks the new week's
+  // rows are still on their way; say so instead of claiming there is no breakdown.
+  if (loading && (home === null || (!isBye && away === null))) {
+    return <p className="text-sm text-gray-600 dark:text-gray-400">Loading box score…</p>
+  }
   if (isBye) {
     if (home === null) {
       return (

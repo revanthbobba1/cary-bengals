@@ -20,6 +20,12 @@ export default function OwnersTable({ owners }: { owners: OwnerSummary[] }) {
               <th className="py-2 pr-2">Record</th>
               <th className="py-2 pr-2 text-right">Win %</th>
               <th className="py-2 pr-2 text-right">Titles</th>
+              <th
+                className="py-2 pr-2 text-right"
+                title="Seasons finishing last, unless they won the consolation bracket"
+              >
+                Losers
+              </th>
               <th className="py-2 pr-2 text-right">Playoffs</th>
               <th className="py-2 pr-2 text-right">Best / worst</th>
               <th className="py-2 text-right">Points for</th>
@@ -40,6 +46,7 @@ export default function OwnersTable({ owners }: { owners: OwnerSummary[] }) {
                   {(owner.winPct * 100).toFixed(1)}%
                 </td>
                 <td className="py-2 pr-2 text-right tabular-nums">{owner.titles.length}</td>
+                <td className="py-2 pr-2 text-right tabular-nums">{owner.losers.length}</td>
                 <td className="py-2 pr-2 text-right tabular-nums">
                   {owner.playoffAppearances}/{owner.seasons}
                 </td>
