@@ -148,10 +148,12 @@ export default function ScheduleWeekBrowser({
 
   const awards = useMemo(
     () =>
-      selectedWeek === null
+      // Not while another week is loading: its box-score rows haven't arrived, so the
+      // bench-based awards would flash up missing or wrong and then change.
+      selectedWeek === null || isPending
         ? []
         : computeWeeklyAwards(matchupsByWeek.get(selectedWeek) ?? [], teamNameById),
-    [selectedWeek, matchupsByWeek, teamNameById]
+    [selectedWeek, isPending, matchupsByWeek, teamNameById]
   )
 
   if (weeks.length === 0 || selectedWeek === null) {
