@@ -1,0 +1,196 @@
+// The winners' bracket for the /schedule page, built from a season's synced matchups. Pure
+// functions, no I/O. Same league shape and same reasoning as lib/playoffs/currentBracket.ts (read
+// its header first): 12 teams, 6 make it, the top 2 get a first-week bye, and ESPN flags every
+// playoff-week game (consolation included) as `is_playoffs`, so the bracket is rebuilt from the
+// seeds instead of trusting that flag.
+//
+//   Quarterfinals: the two games among the 4 non-bye seeds (byes shown alongside)
+//   Semifinals:    each bye team plays a quarterfinal winner
+//   Final:         the two semifinal winners
+//
+// Rounds that haven't happened yet are placeholders ("Winner of QF", "Semifinal winner"); a
+// placeholder is only replaced by real data once that week has started, because ESPN's pre-built
+// future rows can't be trusted to hold the real pairings. Anything that doesn't fit the shape
+// returns null and the page shows no bracket rather than a guess.
+
+import { seedOrder } from '@/lib/playoffs/currentBracket'
+import { BYE_TEAMS, PLAYOFF_TEAMS } from '@/lib/playoffs/odds'
+import type { Matchup } from '@/lib/types/matchup'
+
+export interface BracketSlot {
+  teamId: string | null
+  seed: number | null
+  // Shown when there is no team yet ("Winner of QF").
+  label: string
+  // Null before the game starts.
+  score: number | null
+  won: boolean
+}
+
+export interface BracketMatch {
+  key: string
+  top: BracketSlot
+  bottom: BracketSlot
+}
+
+export interface BracketRound {
+  name: string
+  week: number
+  matches: BracketMatch[]
+  // Only the first round has byes.
+  byeSlots: BracketSlot[]
+}
+
+export interface BracketView {
+  rounds: BracketRound[]
+  // Matchup ids of the real winners'-bracket games; the rest of a playoff week is consolation.
+  playoffMatchupIds: Set<string>
+  roundNameByWeek: Map<number, string>
+  firstPlayoffWeek: number
+  // Regular-season seed order, best first (the consolation standings need the bottom six).
+  seeds: string[]
+}
+
+const LEAGUE_TEAMS = 12
+
+// `currentWeek` null means a finished past season (every week counts as started).
+export function buildBracketView(
+  matchups: Matchup[],
+  currentWeek: number | null
+): BracketView | null {
+  // Teams come from the games themselves, not the teams table: a season's table can hold extra
+  // rows (2025 has 15 for a 12-team league).
+  const teamIds = [
+    ...new Set(
+      matchups.flatMap((m) =>
+        m.away_team_id ? [m.home_team_id, m.away_team_id] : [m.home_team_id]
+      )
+    ),
+  ]
+  if (teamIds.length !== LEAGUE_TEAMS) return null
+
+  const regularWeeks = matchups.filter((m) => !m.is_playoffs).map((m) => m.week_number)
+  if (regularWeeks.length === 0) return null
+  const first = Math.max(...regularWeeks) + 1
+  if (!matchups.some((m) => m.week_number === first)) return null
+  if (currentWeek !== null && currentWeek < first) return null
+
+  const started = (week: number) => currentWeek === null || week <= currentWeek
+  const playable = (week: number) =>
+    matchups.filter((m) => m.week_number === week && !m.is_bye && m.away_team_id !== null)
+
+  const seeds = seedOrder(
+    teamIds,
+    matchups
+      .filter((m) => !m.is_playoffs && !m.is_bye && m.away_team_id !== null)
+      .map((m) => ({
+        homeTeamId: m.home_team_id,
+        awayTeamId: m.away_team_id!,
+        homeScore: m.home_score,
+        awayScore: m.away_score!,
+      }))
+  )
+  const seedOf = (id: string) => seeds.indexOf(id) + 1
+  const live = new Set(seeds.slice(0, PLAYOFF_TEAMS))
+  const byeIds = seeds.slice(0, BYE_TEAMS)
+
+  const teamSlot = (teamId: string, score: number | null, won: boolean): BracketSlot => ({
+    teamId,
+    seed: seedOf(teamId),
+    label: '',
+    score,
+    won,
+  })
+  const emptySlot = (label: string): BracketSlot => ({
+    teamId: null,
+    seed: null,
+    label,
+    score: null,
+    won: false,
+  })
+  const toMatch = (m: Matchup): BracketMatch => {
+    const showScores = started(m.week_number)
+    return {
+      key: m.id,
+      top: teamSlot(m.home_team_id, showScores ? m.home_score : null, m.winner === 'HOME'),
+      bottom: teamSlot(m.away_team_id!, showScores ? m.away_score : null, m.winner === 'AWAY'),
+    }
+  }
+  const winnerId = (m: Matchup) =>
+    m.winner === 'HOME' ? m.home_team_id : m.winner === 'AWAY' ? m.away_team_id : null
+
+  // Quarterfinals: exactly two games, among the non-bye seeds.
+  const quarterGames = playable(first).filter(
+    (m) => live.has(m.home_team_id) && live.has(m.away_team_id!)
+  )
+  if (
+    quarterGames.length !== (PLAYOFF_TEAMS - BYE_TEAMS) / 2 ||
+    quarterGames.some((m) => byeIds.includes(m.home_team_id) || byeIds.includes(m.away_team_id!))
+  ) {
+    return null
+  }
+
+  const semiWeek = first + 1
+  const semiGames = started(semiWeek)
+    ? playable(semiWeek).filter(
+        (m) =>
+          live.has(m.home_team_id) &&
+          live.has(m.away_team_id!) &&
+          (byeIds.includes(m.home_team_id) || byeIds.includes(m.away_team_id!))
+      )
+    : []
+  const semisKnown = semiGames.length === BYE_TEAMS
+
+  const finalWeek = first + 2
+  const semiWinners = semiGames.map(winnerId)
+  const finalGame =
+    semisKnown && started(finalWeek)
+      ? playable(finalWeek).find(
+          (m) => semiWinners.includes(m.home_team_id) && semiWinners.includes(m.away_team_id!)
+        )
+      : undefined
+
+  const semiMatches: BracketMatch[] = semisKnown
+    ? semiGames.map(toMatch)
+    : byeIds.map((id) => ({
+        key: `semi-${id}`,
+        top: teamSlot(id, null, false),
+        bottom: emptySlot('Winner of QF'),
+      }))
+  const finalMatches: BracketMatch[] = finalGame
+    ? [toMatch(finalGame)]
+    : [
+        {
+          key: 'final',
+          top: semiWinners[0]
+            ? teamSlot(semiWinners[0], null, false)
+            : emptySlot('Semifinal winner'),
+          bottom: semiWinners[1]
+            ? teamSlot(semiWinners[1], null, false)
+            : emptySlot('Semifinal winner'),
+        },
+      ]
+
+  const rounds: BracketRound[] = [
+    {
+      name: 'Quarterfinals',
+      week: first,
+      matches: quarterGames.map(toMatch),
+      byeSlots: byeIds.map((id) => teamSlot(id, null, false)),
+    },
+    { name: 'Semifinals', week: semiWeek, matches: semiMatches, byeSlots: [] },
+    { name: 'Final', week: finalWeek, matches: finalMatches, byeSlots: [] },
+  ]
+
+  return {
+    rounds,
+    playoffMatchupIds: new Set(
+      [...quarterGames, ...(semisKnown ? semiGames : []), ...(finalGame ? [finalGame] : [])].map(
+        (m) => m.id
+      )
+    ),
+    roundNameByWeek: new Map(rounds.map((r) => [r.week, r.name])),
+    firstPlayoffWeek: first,
+    seeds,
+  }
+}
