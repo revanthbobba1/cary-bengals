@@ -79,7 +79,7 @@ function TeamLine({
 }
 
 const playoffGroup = (m: SnapshotMatchup, inPlayoffs: boolean) =>
-  !inPlayoffs ? 0 : m.isBye ? 1 : m.isPlayoffGame ? 0 : 2
+  !inPlayoffs ? 0 : m.isPlayoffGame ? 0 : m.isThirdPlaceGame ? 1 : m.isBye ? 2 : 3
 
 function MatchupRow({ matchup, inPlayoffs }: { matchup: SnapshotMatchup; inPlayoffs: boolean }) {
   return (
@@ -100,9 +100,11 @@ function MatchupRow({ matchup, inPlayoffs }: { matchup: SnapshotMatchup; inPlayo
             ? 'First-round bye'
             : matchup.isPlayoffGame
               ? 'Playoffs'
-              : matchup.isConsolationBye
-                ? 'Consolation · seeds 7 & 8 on a bye, not counted'
-                : 'Consolation'}
+              : matchup.isThirdPlaceGame
+                ? 'Third-place game'
+                : matchup.isConsolationBye
+                  ? 'Consolation · seeds 7 & 8 on a bye, not counted'
+                  : 'Consolation'}
         </p>
       )}
       <TeamLine

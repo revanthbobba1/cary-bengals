@@ -57,6 +57,7 @@ export interface SnapshotMatchup {
   isBye: boolean
   // A playoff game between two teams still in the bracket (the rest of the week is consolation).
   isPlayoffGame: boolean
+  isThirdPlaceGame: boolean
   // ESPN's week-one game between seeds 7 and 8, who are on a bye in the consolation bracket.
   isConsolationBye: boolean
 }
@@ -415,6 +416,8 @@ async function loadStandingsAndMatchups(season: number): Promise<{
       !!picture &&
       !!m.away_team_id &&
       picture.playoffPairs.has(pairKey(m.home_team_id, m.away_team_id)),
+    isThirdPlaceGame:
+      !!m.away_team_id && picture?.thirdPlacePair === pairKey(m.home_team_id, m.away_team_id),
     // ESPN's week-one game between seeds 7 and 8, who are on a bye in the consolation bracket.
     isConsolationBye:
       !!picture &&

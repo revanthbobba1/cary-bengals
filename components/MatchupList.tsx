@@ -1,11 +1,27 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { focusRingClasses } from '@/lib/focusRing'
 import MatchupBoxScore from '@/components/MatchupBoxScore'
 import TeamLogo from '@/components/TeamLogo'
 import { useChangeFlash } from '@/lib/hooks/useChangeFlash'
-import type { Matchup } from '@/lib/types/matchup'
+import type { Matchup, MatchupPlayerScore } from '@/lib/types/matchup'
+
+// "56% win · 3 to play". Players left only means something while the game is undecided and its
+// box score has been synced; 'pending' is a player with no stat line whose NFL team isn't on bye.
+function teamSubline(
+  matchup: Matchup,
+  winProbability: number | null,
+  players: MatchupPlayerScore[] | null
+) {
+  const parts: string[] = []
+  if (winProbability != null) parts.push(`${Math.round(winProbability * 100)}% win`)
+  if (matchup.winner === 'UNDECIDED' && !matchup.is_bye && players) {
+    const left = players.filter((p) => p.is_starter && p.availability === 'pending').length
+    parts.push(`${left} to play`)
+  }
+  return parts.join(' · ')
+}
 
 interface Props {
   matchups: Matchup[]
@@ -26,7 +42,11 @@ interface Props {
     consolationIds: Set<string>
     // ESPN's week-one game between seeds 7 and 8, who are really on a bye.
     ignoredIds: Set<string>
+    // Null until the third-place game's week starts.
+    thirdPlaceId: string | null
   }
+  // Opens this matchup's box score and scrolls to it (see the bracket on /schedule).
+  focusedMatchup?: { id: string } | null
 }
 
 // Rendered by /schedule (one week at a time, via ScheduleWeekBrowser) and /admin/poll's "last
@@ -39,8 +59,18 @@ export default function MatchupList({
   allowExpand = false,
   playoffTags,
   loading = false,
+  focusedMatchup,
 }: Props) {
   const [expandedMatchupId, setExpandedMatchupId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!focusedMatchup) return
+    setExpandedMatchupId(focusedMatchup.id)
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    document
+      .getElementById(`matchup-${focusedMatchup.id}`)
+      ?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+  }, [focusedMatchup])
 
   // Keyed on both scores together (not summed, so an equal-and-opposite change on each side still
   // registers) -- lets a live-poll refresh (see ScheduleWeekBrowser) briefly highlight exactly
@@ -81,6 +111,17 @@ export default function MatchupList({
         const hasProjection =
           matchup.home_projected_score != null && matchup.away_projected_score != null
 
+        const homeSubline = teamSubline(
+          matchup,
+          matchup.home_win_probability,
+          matchup.home_player_scores
+        )
+        const awaySubline = teamSubline(
+          matchup,
+          matchup.away_win_probability,
+          matchup.away_player_scores
+        )
+
         const rowContent = (
           <div className="flex items-center justify-between gap-4">
             {/* flex-1 on both name blocks (not just min-w-0) keeps them equal width regardless
@@ -93,10 +134,8 @@ export default function MatchupList({
                 <TeamLogo src={teamLogoById[matchup.home_team_id] ?? null} />
                 <span className="truncate">{homeName}</span>
               </p>
-              {matchup.home_win_probability != null && (
-                <p className="text-xs text-gray-400 dark:text-gray-500">
-                  {Math.round(matchup.home_win_probability * 100)}% win
-                </p>
+              {homeSubline && (
+                <p className="text-xs text-gray-400 dark:text-gray-500">{homeSubline}</p>
               )}
             </div>
             <div
@@ -131,10 +170,8 @@ export default function MatchupList({
                   />
                 )}
               </p>
-              {matchup.away_win_probability != null && (
-                <p className="text-xs text-gray-400 dark:text-gray-500">
-                  {Math.round(matchup.away_win_probability * 100)}% win
-                </p>
+              {awaySubline && (
+                <p className="text-xs text-gray-400 dark:text-gray-500">{awaySubline}</p>
               )}
             </div>
           </div>
@@ -143,23 +180,26 @@ export default function MatchupList({
         return (
           <li
             key={matchup.id}
-            className="rounded-card border border-gray-200 bg-white shadow-card dark:border-gray-800 dark:bg-gray-900 dark:shadow-card-dark"
+            id={`matchup-${matchup.id}`}
+            className="scroll-mt-4 rounded-card border border-gray-200 bg-white shadow-card dark:border-gray-800 dark:bg-gray-900 dark:shadow-card-dark"
           >
             {playoffTags && !matchup.is_bye && (
               <p
                 className={`px-6 pt-3 text-[10px] font-semibold uppercase tracking-wide ${
-                  playoffTags.playoffIds.has(matchup.id)
+                  playoffTags.playoffIds.has(matchup.id) || playoffTags.thirdPlaceId === matchup.id
                     ? 'text-primary-500'
                     : 'text-gray-400 dark:text-gray-500'
                 }`}
               >
                 {playoffTags.playoffIds.has(matchup.id)
                   ? 'Playoffs'
-                  : playoffTags.consolationIds.has(matchup.id)
-                    ? 'Consolation bracket'
-                    : playoffTags.ignoredIds.has(matchup.id)
-                      ? 'Seeds 7 & 8 are on a bye · not counted'
-                      : 'Other consolation game'}
+                  : playoffTags.thirdPlaceId === matchup.id
+                    ? 'Third-place game'
+                    : playoffTags.consolationIds.has(matchup.id)
+                      ? 'Consolation bracket'
+                      : playoffTags.ignoredIds.has(matchup.id)
+                        ? 'Seeds 7 & 8 are on a bye · not counted'
+                        : 'Other game'}
               </p>
             )}
             {allowExpand ? (

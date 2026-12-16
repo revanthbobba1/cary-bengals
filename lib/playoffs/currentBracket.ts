@@ -34,6 +34,8 @@ export interface PlayoffPicture {
   statusByTeam: Map<string, TeamPlayoffStatus>
   // Team-pair keys (see pairKey) of the current week's games between two live teams.
   playoffPairs: Set<string>
+  // The semifinal losers, in the week of the final; null otherwise.
+  thirdPlacePair: string | null
 }
 
 export const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
@@ -83,6 +85,7 @@ export function buildPlayoffPicture(
   const eliminated = new Set<string>()
   let playoffPairs = new Set<string>()
   let label = ''
+  const semifinalLosers: string[] = []
 
   for (let week = firstPlayoffWeek; week <= currentWeek; week++) {
     const weekGames = games.filter((g) => g.week === week && !g.isBye && g.awayTeamId !== null)
@@ -100,6 +103,7 @@ export function buildPlayoffPicture(
       const loser = g.homeScore < (g.awayScore ?? 0) ? g.homeTeamId : g.awayTeamId!
       live.delete(loser)
       eliminated.add(loser)
+      if (label === 'Semifinals') semifinalLosers.push(loser)
     }
   }
 
@@ -116,5 +120,9 @@ export function buildPlayoffPicture(
           : 'missed'
     )
   }
-  return { roundLabel: label, statusByTeam, playoffPairs }
+  const thirdPlacePair =
+    label === 'Final' && semifinalLosers.length === 2
+      ? pairKey(semifinalLosers[0], semifinalLosers[1])
+      : null
+  return { roundLabel: label, statusByTeam, playoffPairs, thirdPlacePair }
 }

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import MatchupList from './MatchupList'
 import PlayoffBracket from './PlayoffBracket'
+import OtherPlayoffGames from './OtherPlayoffGames'
 import WeeklyAwards from './WeeklyAwards'
 import LoserCallout from './LoserCallout'
 import { buildBracketView } from '@/lib/playoffs/bracketView'
@@ -17,6 +18,8 @@ import type { Matchup } from '@/lib/types/matchup'
 // anything newer -- this cadence is about not making someone sit on a stale page for minutes
 // without any prompt, not about matching the sync's own frequency.
 const POLL_INTERVAL_MS = 60_000
+
+const bracketSummaryClasses = `mb-3 cursor-pointer rounded text-xl font-semibold text-ink dark:text-gray-100 ${focusRingClasses}`
 
 interface Props {
   matchups: Matchup[]
@@ -47,6 +50,9 @@ export default function ScheduleWeekBrowser({
   const pathname = usePathname()
   const [isPending, startTransition] = useTransition()
   const [pendingWeek, setPendingWeek] = useState<number | null>(null)
+  // The matchup last picked from a bracket. A new object every click, so picking the same one
+  // again scrolls back to it.
+  const [focusedMatchup, setFocusedMatchup] = useState<{ id: string } | null>(null)
 
   const matchupsByWeek = useMemo(() => {
     const byWeek = new Map<number, Matchup[]>()
@@ -91,6 +97,11 @@ export default function ScheduleWeekBrowser({
     startTransition(() => {
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
     })
+  }
+
+  const openMatchup = (matchupId: string, week: number) => {
+    if (week !== selectedWeek) selectWeek(week)
+    setFocusedMatchup({ id: matchupId })
   }
 
   // A season change drops the week (each season has its own weeks) and needs the server's data.
@@ -192,34 +203,49 @@ export default function ScheduleWeekBrowser({
         // whole playoffs, the list is one week, and the two are easy to mix up side by side.
         <section className="mb-12 rounded-card border border-primary-500/30 bg-primary-500/[0.03] p-5 dark:bg-primary-500/[0.05]">
           <h2 className="mb-5 text-3xl font-bold text-ink dark:text-gray-100">Playoff picture</h2>
-          <h3 className="mb-3 text-xl font-semibold text-ink dark:text-gray-100">
-            Playoff bracket
-          </h3>
-          <PlayoffBracket
-            rounds={bracket.rounds}
-            teamNameById={teamNameById}
-            teamLogoById={teamLogoById}
-            highlightWeek={selectedWeek}
-          />
-          <h3 className="mb-3 mt-10 text-xl font-semibold text-ink dark:text-gray-100">
-            Consolation bracket
-          </h3>
-          {loser && (
-            <LoserCallout view={loser} teamNameById={teamNameById} teamLogoById={teamLogoById} />
-          )}
-          {bracket.consolationRounds ? (
+          {/* Open by default. Native <details>, so a live-poll refresh leaves it as the reader
+              left it. */}
+          <details open>
+            <summary className={bracketSummaryClasses}>Playoff bracket</summary>
             <PlayoffBracket
-              rounds={bracket.consolationRounds}
+              rounds={bracket.rounds}
+              thirdPlace={bracket.thirdPlace}
               teamNameById={teamNameById}
               teamLogoById={teamLogoById}
               highlightWeek={selectedWeek}
+              onSelectMatch={openMatchup}
             />
-          ) : (
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              The consolation games don&apos;t match the usual bracket shape, so no bracket is
-              drawn.
-            </p>
-          )}
+            <OtherPlayoffGames
+              games={bracket.otherGames.playoff}
+              teamNameById={teamNameById}
+              onSelectMatch={openMatchup}
+            />
+          </details>
+          <details open className="mt-8">
+            <summary className={bracketSummaryClasses}>Consolation bracket</summary>
+            {loser && (
+              <LoserCallout view={loser} teamNameById={teamNameById} teamLogoById={teamLogoById} />
+            )}
+            {bracket.consolationRounds ? (
+              <PlayoffBracket
+                rounds={bracket.consolationRounds}
+                teamNameById={teamNameById}
+                teamLogoById={teamLogoById}
+                highlightWeek={selectedWeek}
+                onSelectMatch={openMatchup}
+              />
+            ) : (
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                The consolation games don&apos;t match the usual bracket shape, so no bracket is
+                drawn.
+              </p>
+            )}
+            <OtherPlayoffGames
+              games={bracket.otherGames.consolation}
+              teamNameById={teamNameById}
+              onSelectMatch={openMatchup}
+            />
+          </details>
         </section>
       )}
       <section>
@@ -246,9 +272,11 @@ export default function ScheduleWeekBrowser({
                   playoffIds: bracket.playoffMatchupIds,
                   consolationIds: bracket.consolationMatchupIds,
                   ignoredIds: bracket.ignoredMatchupIds,
+                  thirdPlaceId: bracket.thirdPlace.matchupId,
                 }
               : undefined
           }
+          focusedMatchup={focusedMatchup}
           loading={isPending}
           allowExpand
         />

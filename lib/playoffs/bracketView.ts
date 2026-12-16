@@ -36,6 +36,8 @@ export interface BracketSlot {
 
 export interface BracketMatch {
   key: string
+  // Null for a placeholder, which has no game to open yet.
+  matchupId: string | null
   top: BracketSlot
   bottom: BracketSlot
 }
@@ -48,10 +50,17 @@ export interface BracketRound {
   byeSlots: BracketSlot[]
 }
 
+// A playoff-week game that decides nothing: not in a bracket and not the third-place game.
+export type OtherGame = BracketMatch & { week: number }
+
 export interface BracketView {
+  // Split by which half of the seeds is playing; consolation is empty when its bracket is null.
+  otherGames: { playoff: OtherGame[]; consolation: OtherGame[] }
   rounds: BracketRound[]
   // The consolation bracket for seeds 7-12; null if its games don't fit the shape.
   consolationRounds: BracketRound[] | null
+  // The semifinal losers' game, played the week of the final. A placeholder until then.
+  thirdPlace: BracketMatch
   // Matchup ids of the real games in each bracket; the rest of a playoff week isn't in either.
   playoffMatchupIds: Set<string>
   consolationMatchupIds: Set<string>
@@ -68,6 +77,7 @@ const LEAGUE_TEAMS = 12
 interface Built {
   rounds: BracketRound[]
   matchupIds: Set<string>
+  thirdPlace: BracketMatch
 }
 
 // The fields of a game the brackets read (a full `Matchup` fits).
@@ -154,12 +164,21 @@ export function buildBracketFromSeeds(
     const showScores = started(m.week_number)
     return {
       key: m.id,
+      matchupId: m.id,
       top: teamSlot(m.home_team_id, showScores ? m.home_score : null, m.winner === 'HOME'),
       bottom: teamSlot(m.away_team_id!, showScores ? m.away_score : null, m.winner === 'AWAY'),
     }
   }
   const winnerId = (m: BracketGame) =>
     m.winner === 'HOME' ? m.home_team_id : m.winner === 'AWAY' ? m.away_team_id : null
+  const loserId = (m: BracketGame) =>
+    m.winner === 'HOME' ? m.away_team_id : m.winner === 'AWAY' ? m.home_team_id : null
+  // A game between two teams that are decided by an earlier round, before it has started.
+  const pendingMatch = (key: string, ids: (string | null)[], label: string): BracketMatch => {
+    const slot = (id: string | null | undefined) =>
+      id ? teamSlot(id, null, false) : emptySlot(label)
+    return { key, matchupId: null, top: slot(ids[0]), bottom: slot(ids[1]) }
+  }
 
   // One six-team bracket over `group` (best seed first); null if week one doesn't have its shape.
   const buildGroup = (group: string[], strictPairs: boolean): Built | null => {
@@ -229,24 +248,26 @@ export function buildBracketFromSeeds(
       ? semiGames.map(toMatch)
       : byeIds.map((id) => ({
           key: `semi-${id}`,
+          matchupId: null,
           top: teamSlot(id, null, false),
           bottom: emptySlot('Winner of QF'),
         }))
     const finalMatches: BracketMatch[] = finalGame
       ? [toMatch(finalGame)]
-      : [
-          {
-            key: `final-${byeIds[0]}`,
-            top: semiWinners[0]
-              ? teamSlot(semiWinners[0], null, false)
-              : emptySlot('Semifinal winner'),
-            bottom: semiWinners[1]
-              ? teamSlot(semiWinners[1], null, false)
-              : emptySlot('Semifinal winner'),
-          },
-        ]
+      : [pendingMatch(`final-${byeIds[0]}`, semiWinners, 'Semifinal winner')]
+
+    const semiLosers = semiGames.map(loserId)
+    const thirdPlaceGame =
+      semisKnown && started(finalWeek)
+        ? playable(finalWeek).find(
+            (m) => semiLosers.includes(m.home_team_id) && semiLosers.includes(m.away_team_id!)
+          )
+        : undefined
 
     return {
+      thirdPlace: thirdPlaceGame
+        ? toMatch(thirdPlaceGame)
+        : pendingMatch(`third-${byeIds[0]}`, semiLosers, 'Semifinal loser'),
       rounds: [
         {
           name: 'Quarterfinals',
@@ -279,9 +300,34 @@ export function buildBracketFromSeeds(
       .map((m) => m.id)
   )
 
+  const counted = new Set([
+    ...winners.matchupIds,
+    ...(consolation?.matchupIds ?? []),
+    ...ignoredMatchupIds,
+    winners.thirdPlace.matchupId,
+  ])
+  const otherGames = (group: string[]): OtherGame[] =>
+    winners.rounds
+      .filter((round) => started(round.week))
+      .flatMap((round) =>
+        playable(round.week)
+          .filter(
+            (m) =>
+              !counted.has(m.id) &&
+              group.includes(m.home_team_id) &&
+              group.includes(m.away_team_id!)
+          )
+          .map((m) => ({ ...toMatch(m), week: round.week }))
+      )
+
   return {
+    otherGames: {
+      playoff: otherGames(seeds.slice(0, PLAYOFF_TEAMS)),
+      consolation: consolation ? otherGames(seeds.slice(PLAYOFF_TEAMS)) : [],
+    },
     rounds: winners.rounds,
     consolationRounds: consolation?.rounds ?? null,
+    thirdPlace: winners.thirdPlace,
     playoffMatchupIds: winners.matchupIds,
     consolationMatchupIds: consolation?.matchupIds ?? new Set(),
     ignoredMatchupIds,
