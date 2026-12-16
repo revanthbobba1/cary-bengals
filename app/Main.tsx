@@ -117,7 +117,7 @@ const listRowClasses = 'flex h-11 items-center'
 const playoffBadgeLabels = {
   bye: { text: 'Bye', title: 'First-round bye' },
   in: { text: 'Alive', title: 'Still in the playoff bracket' },
-  eliminated: { text: 'Out', title: 'Knocked out of the playoffs' },
+  knockedOut: { text: 'Out', title: 'Knocked out of the playoffs' },
   missed: { text: 'Out', title: 'Missed the playoffs' },
 } as const
 
@@ -138,7 +138,7 @@ function PlayoffBadge({
       ? playoffBadgeLabels[status as keyof typeof playoffBadgeLabels]
       : badgeLabels[status as keyof typeof badgeLabels]
   const color =
-    status === 'eliminated' || status === 'missed'
+    status === 'eliminated' || status === 'knockedOut' || status === 'missed'
       ? 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'
       : 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
   return (

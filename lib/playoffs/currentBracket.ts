@@ -26,7 +26,7 @@ export interface PlayoffGame {
   awayScore: number | null
 }
 
-export type TeamPlayoffStatus = 'bye' | 'in' | 'eliminated' | 'missed'
+export type TeamPlayoffStatus = 'bye' | 'in' | 'knockedOut' | 'missed'
 
 export interface PlayoffPicture {
   // "Quarterfinals", "Semifinals", "Final" for the current week.
@@ -108,7 +108,7 @@ export function buildPlayoffPicture(
     statusByTeam.set(
       id,
       eliminated.has(id)
-        ? 'eliminated'
+        ? 'knockedOut'
         : live.has(id)
           ? byes.has(id) && currentWeek === firstPlayoffWeek
             ? 'bye'
