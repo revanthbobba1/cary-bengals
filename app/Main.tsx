@@ -257,7 +257,10 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
       {/* Shown once the final is decided and lasts until the season rollover bumps
           `currentSeason` (see the season-rollover skill). */}
       {champion && (
-        <div className="mb-6 flex items-center gap-4 rounded-card border border-primary-500/40 bg-primary-500/10 px-5 py-4">
+        <Link
+          href={`/schedule?week=${champion.finalWeek}`}
+          className={`group mb-6 flex items-center gap-4 rounded-card border border-primary-500/40 bg-primary-500/10 px-5 py-4 transition-colors hover:bg-primary-500/20 ${focusRingClasses}`}
+        >
           <span className="text-4xl" aria-hidden>
             🏆
           </span>
@@ -275,7 +278,10 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
                 : `Beat ${champion.runnerUpName} in the final`}
             </p>
           </div>
-        </div>
+          <span className="ml-auto shrink-0 text-sm font-medium text-primary-600 group-hover:underline dark:text-primary-400">
+            See the final →
+          </span>
+        </Link>
       )}
 
       {/* 6 columns so the bottom row can be two equal halves (standings | poll). */}

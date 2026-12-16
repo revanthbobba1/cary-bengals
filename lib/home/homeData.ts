@@ -63,6 +63,8 @@ export interface SnapshotMatchup {
 
 export interface SnapshotChampion {
   season: number
+  // The championship week, for the banner's link to that week on /schedule.
+  finalWeek: number
   name: string
   logo: string | null
   score: number | null
@@ -456,12 +458,14 @@ async function loadChampion(
     if (error) console.error('Failed to load matchups for the champion banner:', error)
     return null
   }
-  const final = buildBracketView(data, week)?.rounds[2]?.matches[0]
+  const finalRound = buildBracketView(data, week)?.rounds[2]
+  const final = finalRound?.matches[0]
   const winner = [final?.top, final?.bottom].find((slot) => slot?.won)
   const runnerUp = [final?.top, final?.bottom].find((slot) => slot && !slot.won)
-  if (!winner?.teamId || !runnerUp?.teamId) return null
+  if (!finalRound || !winner?.teamId || !runnerUp?.teamId) return null
   return {
     season,
+    finalWeek: finalRound.week,
     name: nameById.get(winner.teamId) ?? 'Unknown Team',
     logo: logoById.get(winner.teamId) ?? null,
     score: winner.score,
