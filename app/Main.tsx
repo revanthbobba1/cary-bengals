@@ -66,7 +66,9 @@ function TeamLine({
       </span>
       <span className="flex items-baseline gap-2 tabular-nums">
         {projected !== null && (
-          <span className="text-xs text-gray-400 dark:text-gray-500">proj {projected}</span>
+          <span className="whitespace-nowrap text-xs text-gray-400 dark:text-gray-500">
+            proj {projected}
+          </span>
         )}
         {score !== null && (
           <span className="font-semibold text-ink dark:text-gray-100">{score}</span>
@@ -76,16 +78,25 @@ function TeamLine({
   )
 }
 
+const playoffGroup = (m: SnapshotMatchup, inPlayoffs: boolean) =>
+  !inPlayoffs ? 0 : m.isBye ? 1 : m.isPlayoffGame ? 0 : 2
+
 function MatchupRow({ matchup, inPlayoffs }: { matchup: SnapshotMatchup; inPlayoffs: boolean }) {
   return (
-    <li className="py-3 first:pt-0 last:pb-0">
-      {inPlayoffs && !matchup.isBye && (
+    // On md+ the grid has two columns, so the first TWO items start a row and both drop the top
+    // padding (first:pt-0 alone left the right-hand card a step lower than the left one).
+    <li className="py-3 first:pt-0 last:pb-0 md:[&:nth-child(2)]:pt-0">
+      {/* Every playoff-week row gets the same one-line label (byes included), so the first team
+          name sits at the same height in every card. */}
+      {inPlayoffs && (
         <p
           className={`pb-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-            matchup.isPlayoffGame ? 'text-primary-600 dark:text-primary-400' : 'text-gray-400'
+            matchup.isPlayoffGame && !matchup.isBye
+              ? 'text-primary-600 dark:text-primary-400'
+              : 'text-gray-400'
           }`}
         >
-          {matchup.isPlayoffGame ? 'Playoffs' : 'Consolation'}
+          {matchup.isBye ? 'First-round bye' : matchup.isPlayoffGame ? 'Playoffs' : 'Consolation'}
         </p>
       )}
       <TeamLine
@@ -96,9 +107,8 @@ function MatchupRow({ matchup, inPlayoffs }: { matchup: SnapshotMatchup; inPlayo
         projected={matchup.isBye ? null : matchup.homeProjected}
       />
       {matchup.isBye || matchup.awayName === null ? (
-        <p className="py-0.5 text-xs text-gray-400 dark:text-gray-500">
-          {inPlayoffs ? 'First-round bye' : 'Bye'}
-        </p>
+        // The playoff label above already says "First-round bye".
+        !inPlayoffs && <p className="py-0.5 text-xs text-gray-400 dark:text-gray-500">Bye</p>
       ) : (
         <TeamLine
           name={matchup.awayName}
@@ -334,9 +344,17 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
         >
           {matchups.length > 0 ? (
             <ul className="grid grid-cols-1 gap-x-8 divide-y divide-gray-100 dark:divide-gray-800 md:grid-cols-2 md:divide-y-0 md:gap-y-4">
-              {matchups.map((matchup) => (
-                <MatchupRow key={matchup.id} matchup={matchup} inPlayoffs={roundLabel !== null} />
-              ))}
+              {/* In the playoffs, playoff games first, then byes, then consolation, so each row of
+                  the two-column grid holds like with like. The sort is stable, so ESPN's order
+                  holds within a group. */}
+              {[...matchups]
+                .sort(
+                  (a, b) =>
+                    playoffGroup(a, roundLabel !== null) - playoffGroup(b, roundLabel !== null)
+                )
+                .map((matchup) => (
+                  <MatchupRow key={matchup.id} matchup={matchup} inPlayoffs={roundLabel !== null} />
+                ))}
             </ul>
           ) : (
             <Empty>No matchups synced for this week yet.</Empty>

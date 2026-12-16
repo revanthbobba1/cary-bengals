@@ -1,5 +1,6 @@
+import type { CSSProperties } from 'react'
 import TeamLogo from '@/components/TeamLogo'
-import type { BracketSlot, BracketView } from '@/lib/playoffs/bracketView'
+import type { BracketMatch, BracketSlot, BracketView } from '@/lib/playoffs/bracketView'
 
 interface Props {
   view: BracketView
@@ -9,15 +10,9 @@ interface Props {
   highlightWeek: number | null
 }
 
-function Slot({
-  slot,
-  teamNameById,
-  teamLogoById,
-}: {
-  slot: BracketSlot
-  teamNameById: Props['teamNameById']
-  teamLogoById: Props['teamLogoById']
-}) {
+type Names = Pick<Props, 'teamNameById' | 'teamLogoById'>
+
+function Slot({ slot, teamNameById, teamLogoById }: { slot: BracketSlot } & Names) {
   const name = slot.teamId ? (teamNameById[slot.teamId] ?? 'Unknown team') : slot.label
   return (
     <div
@@ -44,48 +39,59 @@ function Slot({
 }
 
 const cardClasses =
-  'divide-y divide-gray-200 rounded-card border border-gray-200 bg-white shadow-card dark:divide-gray-800 dark:border-gray-800 dark:bg-gray-900 dark:shadow-card-dark'
+  'divide-y divide-gray-200 self-center rounded-card border border-gray-200 bg-white shadow-card dark:divide-gray-800 dark:border-gray-800 dark:bg-gray-900 dark:shadow-card-dark'
 
-// Three columns in a scrollable row (a phone scrolls sideways instead of squashing names).
+function Game({ match, style, ...names }: { match: BracketMatch; style: CSSProperties } & Names) {
+  return (
+    <div className={cardClasses} style={style}>
+      <Slot slot={match.top} {...names} />
+      <Slot slot={match.bottom} {...names} />
+    </div>
+  )
+}
+
+function Bye({ slot, style, ...names }: { slot: BracketSlot; style: CSSProperties } & Names) {
+  return (
+    <div className={cardClasses} style={style}>
+      <Slot slot={slot} {...names} />
+      <p className="px-3 py-1 text-xs text-gray-400 dark:text-gray-500">First-round bye</p>
+    </div>
+  )
+}
+
+// A standard six-team bracket on a 3-column, 4-row grid: the #1 seed's bye on top and the #2
+// seed's on the bottom, the two quarterfinals between them, each semifinal centred beside the two
+// cards that feed it, and the final centred on the whole thing. Scrolls sideways on a phone
+// instead of squashing names. (Rows start at 2: row 1 holds the round headings.)
 export default function PlayoffBracket({ view, teamNameById, teamLogoById, highlightWeek }: Props) {
+  const names = { teamNameById, teamLogoById }
+  const [quarters, semis, final] = view.rounds
+  const cell = (column: number, row: number, span = 1): CSSProperties => ({
+    gridColumn: column,
+    gridRow: `${row} / span ${span}`,
+  })
+
   return (
     <div className="overflow-x-auto pb-2">
-      <div className="grid min-w-[44rem] grid-cols-3 gap-4">
-        {view.rounds.map((round) => (
-          <div key={round.week} className="flex flex-col gap-3">
-            <h3
-              className={`text-xs font-semibold uppercase tracking-wide ${
-                round.week === highlightWeek
-                  ? 'text-primary-500'
-                  : 'text-gray-500 dark:text-gray-400'
-              }`}
-            >
-              {round.name} · Week {round.week}
-            </h3>
-            {/* Games sit centered under a fixed header, so later rounds line up between the
-                earlier games that feed them. */}
-            <div className="flex flex-1 flex-col justify-around gap-3">
-              {round.matches.map((match) => (
-                <div key={match.key} className={cardClasses}>
-                  <Slot slot={match.top} teamNameById={teamNameById} teamLogoById={teamLogoById} />
-                  <Slot
-                    slot={match.bottom}
-                    teamNameById={teamNameById}
-                    teamLogoById={teamLogoById}
-                  />
-                </div>
-              ))}
-              {round.byeSlots.map((slot) => (
-                <div key={slot.teamId} className={cardClasses}>
-                  <Slot slot={slot} teamNameById={teamNameById} teamLogoById={teamLogoById} />
-                  <p className="px-3 py-1 text-xs text-gray-400 dark:text-gray-500">
-                    First-round bye
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
+      <div className="grid min-w-[44rem] grid-cols-3 gap-x-6 gap-y-3">
+        {view.rounds.map((round, i) => (
+          <h3
+            key={round.week}
+            style={cell(i + 1, 1)}
+            className={`text-xs font-semibold uppercase tracking-wide ${
+              round.week === highlightWeek ? 'text-primary-500' : 'text-gray-500 dark:text-gray-400'
+            }`}
+          >
+            {round.name} · Week {round.week}
+          </h3>
         ))}
+        <Bye slot={quarters.byeSlots[0]} style={cell(1, 2)} {...names} />
+        <Game match={quarters.matches[0]} style={cell(1, 3)} {...names} />
+        <Game match={quarters.matches[1]} style={cell(1, 4)} {...names} />
+        <Bye slot={quarters.byeSlots[1]} style={cell(1, 5)} {...names} />
+        <Game match={semis.matches[0]} style={cell(2, 2, 2)} {...names} />
+        <Game match={semis.matches[1]} style={cell(2, 4, 2)} {...names} />
+        <Game match={final.matches[0]} style={cell(3, 2, 4)} {...names} />
       </div>
     </div>
   )

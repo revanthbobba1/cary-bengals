@@ -189,7 +189,12 @@ export default function ScheduleWeekBrowser({
         })}
       </nav>
       {isPlayoffWeek && bracket && (
-        <section className="mb-8">
+        // A tinted panel, visibly apart from the week's own matchups below: the bracket spans the
+        // whole playoffs, the list is one week, and the two are easy to mix up side by side.
+        <section className="mb-12 rounded-card border border-primary-500/30 bg-primary-500/[0.03] p-5 dark:bg-primary-500/[0.05]">
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary-500">
+            Playoff picture · whole postseason
+          </p>
           <h2 className="mb-3 text-xl font-semibold text-ink dark:text-gray-100">
             Playoff bracket
           </h2>
@@ -214,7 +219,7 @@ export default function ScheduleWeekBrowser({
         </section>
       )}
       <section>
-        <h2 className="mb-3 flex items-center gap-2 text-xl font-semibold text-ink dark:text-gray-100">
+        <h2 className="mb-3 flex items-center gap-2 border-b border-gray-200 pb-2 text-xl font-semibold text-ink dark:border-gray-800 dark:text-gray-100">
           Week {selectedWeek}
           {isPlayoffWeek && bracket?.roundNameByWeek.get(selectedWeek) && (
             <span className="text-base font-normal text-gray-500 dark:text-gray-400">

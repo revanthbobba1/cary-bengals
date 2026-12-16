@@ -140,6 +140,16 @@ export function buildBracketView(
       )
     : []
   const semisKnown = semiGames.length === BYE_TEAMS
+  // Draw order: the #1 seed's semifinal first, and the quarterfinal feeding it on that side, so
+  // the bracket reads top to bottom like any other (#1 on top, #2 on the bottom, the rest between).
+  const involves = (m: Matchup, id: string) => m.home_team_id === id || m.away_team_id === id
+  if (semisKnown) semiGames.sort((a, b) => +involves(b, byeIds[0]) - +involves(a, byeIds[0]))
+  if (semisKnown) {
+    const topSemi = semiGames[0]
+    const opponent =
+      topSemi.home_team_id === byeIds[0] ? topSemi.away_team_id! : topSemi.home_team_id
+    quarterGames.sort((a, b) => +involves(b, opponent) - +involves(a, opponent))
+  }
 
   const finalWeek = first + 2
   const semiWinners = semiGames.map(winnerId)

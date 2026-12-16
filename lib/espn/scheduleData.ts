@@ -48,7 +48,15 @@ export async function loadScheduleSeasons(currentSeason: number): Promise<number
   return probes.filter((year): year is number => year !== null)
 }
 
-export async function loadScheduleData(seasonYear: number): Promise<ScheduleData> {
+// `playerScoresForWeek` opts into box-score rows for ONE week (null = the week /schedule opens on
+// by default: the current week, else the newest synced one). Omit it entirely when the caller
+// doesn't render box scores. Not the whole season: Supabase caps a response at 1000 rows and a
+// week alone is ~200, so a season-wide fetch silently dropped most players (and skewed the
+// bench-based weekly awards) from about week 6 on.
+export async function loadScheduleData(
+  seasonYear: number,
+  options?: { playerScoresForWeek: number | null }
+): Promise<ScheduleData> {
   if (
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
     process.env.NEXT_PUBLIC_SUPABASE_URL.includes('your-project-ref')
@@ -96,12 +104,22 @@ export async function loadScheduleData(seasonYear: number): Promise<ScheduleData
   type SyncedMatchup = Omit<Matchup, 'home_player_scores' | 'away_player_scores'>
   const matchups = (matchupsResult.data as SyncedMatchup[] | null) ?? []
 
-  // A separate query, not a 4th parallel one -- it needs this season's matchup ids, which only
-  // exist once the query above has resolved. Scoped to every synced week, not just the current
-  // one: a week's player-score rows persist once synced (see MatchupPlayerScore's comment in
-  // lib/types/matchup.ts), so this grows over the season, not just the current week's ~190 rows.
+  // A separate query, not a 4th parallel one -- it needs matchup ids, which only exist once the
+  // query above has resolved. One week only (see the function's comment); the same default-week
+  // rule as ScheduleWeekBrowser's `defaultWeek`, so the week it opens on always has its players.
+  const currentWeek = scheduleStateResult.data?.current_week ?? null
+  const syncedWeeks = [...new Set(matchups.map((m) => m.week_number))]
+  const requestedWeek = options?.playerScoresForWeek ?? null
+  const playerWeek =
+    requestedWeek !== null && syncedWeeks.includes(requestedWeek)
+      ? requestedWeek
+      : currentWeek !== null && syncedWeeks.includes(currentWeek)
+        ? currentWeek
+        : (syncedWeeks.sort((a, b) => a - b).pop() ?? null)
+  const weekMatchups =
+    options && playerWeek !== null ? matchups.filter((m) => m.week_number === playerWeek) : []
   const playerScoresByMatchupAndSide = new Map<string, MatchupPlayerScore[]>()
-  if (matchups.length > 0) {
+  if (weekMatchups.length > 0) {
     const { data: playerScores, error: playerScoresError } = await supabase
       .from('matchup_player_scores')
       .select(
@@ -109,7 +127,7 @@ export async function loadScheduleData(seasonYear: number): Promise<ScheduleData
       )
       .in(
         'matchup_id',
-        matchups.map((matchup) => matchup.id)
+        weekMatchups.map((matchup) => matchup.id)
       )
       .order('sort_order')
 
@@ -137,7 +155,7 @@ export async function loadScheduleData(seasonYear: number): Promise<ScheduleData
   }
 
   return {
-    currentWeek: scheduleStateResult.data?.current_week ?? null,
+    currentWeek,
     teamNameById,
     teamLogoById,
     matchups: matchups.map((matchup) => ({
