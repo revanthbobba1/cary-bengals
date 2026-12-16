@@ -423,7 +423,10 @@ async function loadStandingsAndMatchups(season: number): Promise<{
       seeds.length >= 8 &&
       pairKey(m.home_team_id, m.away_team_id) === pairKey(seeds[6], seeds[7]),
   }))
-  const champion = picture ? await loadChampion(supabase, season, week, nameById, logoById) : null
+  // Gated on the playoff weeks, not on `picture`, so the banner doesn't hinge on the current
+  // week's bracket shape staying intact all offseason.
+  const champion =
+    week >= firstPlayoffWeek ? await loadChampion(supabase, season, nameById, logoById) : null
   return {
     standings: standingsWithStreaks.map((t) => ({
       ...t,
@@ -443,7 +446,6 @@ async function loadStandingsAndMatchups(season: number): Promise<{
 async function loadChampion(
   supabase: ReturnType<typeof createPublicClient>,
   season: number,
-  week: number,
   nameById: Map<string, string>,
   logoById: Map<string, string | null>
 ): Promise<SnapshotChampion | null> {
@@ -458,7 +460,8 @@ async function loadChampion(
     if (error) console.error('Failed to load matchups for the champion banner:', error)
     return null
   }
-  const finalRound = buildBracketView(data, week)?.rounds[2]
+  // `null` for the current week: only a decided final counts, whatever week ESPN reports now.
+  const finalRound = buildBracketView(data, null)?.rounds[2]
   const final = finalRound?.matches[0]
   const winner = [final?.top, final?.bottom].find((slot) => slot?.won)
   const runnerUp = [final?.top, final?.bottom].find((slot) => slot && !slot.won)

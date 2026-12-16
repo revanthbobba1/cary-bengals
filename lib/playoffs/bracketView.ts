@@ -162,7 +162,7 @@ export function buildBracketFromSeeds(
     m.winner === 'HOME' ? m.home_team_id : m.winner === 'AWAY' ? m.away_team_id : null
 
   // One six-team bracket over `group` (best seed first); null if week one doesn't have its shape.
-  const buildGroup = (group: string[]): Built | null => {
+  const buildGroup = (group: string[], strictPairs: boolean): Built | null => {
     const byeIds = group.slice(0, BYE_TEAMS)
     const playingIds = new Set(group.slice(BYE_TEAMS))
 
@@ -171,6 +171,24 @@ export function buildBracketFromSeeds(
       (m) => playingIds.has(m.home_team_id) && playingIds.has(m.away_team_id!)
     )
     if (quarterGames.length !== (PLAYOFF_TEAMS - BYE_TEAMS) / 2) return null
+    // The consolation games are arranged by hand, so until they are, ESPN's defaults (say 9v10 and
+    // 11v12) would be drawn as the real quarterfinals. Require the actual pairings, 3rd v 6th and
+    // 4th v 5th of the group. The playoff games come straight from ESPN, so they stay tolerant of a
+    // seed order that differs from ESPN's.
+    if (strictPairs) {
+      const pairs = [
+        [group[2], group[5]],
+        [group[3], group[4]],
+      ]
+      const matched = pairs.every(([a, b]) =>
+        quarterGames.some(
+          (m) =>
+            (m.home_team_id === a && m.away_team_id === b) ||
+            (m.home_team_id === b && m.away_team_id === a)
+        )
+      )
+      if (!matched) return null
+    }
 
     // A semifinal is a bye team against a quarterfinal winner. Checking that (not just "a bye team
     // plays someone in the group") keeps ESPN's default pairings, before the commissioner has
@@ -247,9 +265,9 @@ export function buildBracketFromSeeds(
     }
   }
 
-  const winners = buildGroup(seeds.slice(0, PLAYOFF_TEAMS))
+  const winners = buildGroup(seeds.slice(0, PLAYOFF_TEAMS), false)
   if (!winners) return null
-  const consolation = buildGroup(seeds.slice(PLAYOFF_TEAMS))
+  const consolation = buildGroup(seeds.slice(PLAYOFF_TEAMS), true)
 
   // ESPN's week-one game between the two consolation byes.
   const consolationByes = seeds.slice(PLAYOFF_TEAMS, PLAYOFF_TEAMS + BYE_TEAMS)
