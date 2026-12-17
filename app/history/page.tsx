@@ -68,9 +68,17 @@ async function renderTab(
             playoff appearances.
           </p>
         )}
-        <OwnersTable owners={summarizeOwners(base)} />
+        <OwnersTable
+          owners={summarizeOwners(base).filter((o) => !base.formerOwnerIds.includes(o.ownerId))}
+        />
         {headToHead ? (
-          <HeadToHeadTable headToHead={headToHead} />
+          <HeadToHeadTable
+            headToHead={headToHead.filter(
+              (row) =>
+                !base.formerOwnerIds.includes(row.owner_id) &&
+                !base.formerOwnerIds.includes(row.opp_owner_id)
+            )}
+          />
         ) : (
           <p>Head-to-head records could not be loaded.</p>
         )}
@@ -94,12 +102,12 @@ async function renderTab(
   }
 
   if (tab === 'records') {
-    const data = await loadRecords()
+    const data = await loadRecords(base.formerOwnerIds)
     return data ? <RecordsView data={data} /> : <p>Records could not be loaded.</p>
   }
 
   if (tab === 'transactions') {
-    const stats = await loadTransactionStats(base.seasons)
+    const stats = await loadTransactionStats(base.seasons, base.formerOwnerIds)
     return stats ? (
       <TransactionStatsView stats={stats} />
     ) : (

@@ -10,10 +10,11 @@ export default function OwnersTable({ owners }: { owners: OwnerSummary[] }) {
     <div className="space-y-3">
       <p className="text-sm text-gray-500">
         Grouped by owner, since team names change each year. Records and points are regular season
-        only. Titles and playoff appearances come from each season&apos;s playoff bracket.
+        only. Titles, playoff appearances and playoff records come from each season&apos;s playoff
+        bracket. Owners no longer in the league aren&apos;t listed.
       </p>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-left text-sm">
+        <table className="w-full min-w-[800px] text-left text-sm">
           <thead className="text-xs uppercase text-gray-500">
             <tr>
               <th className="py-2 pr-2">Owner</th>
@@ -27,8 +28,20 @@ export default function OwnersTable({ owners }: { owners: OwnerSummary[] }) {
                 Losers
               </th>
               <th className="py-2 pr-2 text-right">Playoffs</th>
+              <th
+                className="py-2 pr-2 text-right"
+                title="Wins and losses in the championship bracket, including third-place games"
+              >
+                Playoff W-L
+              </th>
               <th className="py-2 pr-2 text-right">Best / worst</th>
-              <th className="py-2 text-right">Points for</th>
+              <th className="py-2 pr-2 text-right">Points for</th>
+              <th
+                className="py-2 text-right"
+                title="Average points per regular-season game, to compare owners who joined later"
+              >
+                PF / game
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -51,9 +64,15 @@ export default function OwnersTable({ owners }: { owners: OwnerSummary[] }) {
                   {owner.playoffAppearances}/{owner.seasons}
                 </td>
                 <td className="py-2 pr-2 text-right tabular-nums">
+                  {formatRecord(owner.playoffWins, owner.playoffLosses, 0)}
+                </td>
+                <td className="py-2 pr-2 text-right tabular-nums">
                   {owner.bestRank} / {owner.worstRank}
                 </td>
-                <td className="py-2 text-right tabular-nums">{owner.pointsFor.toFixed(2)}</td>
+                <td className="py-2 pr-2 text-right tabular-nums">{owner.pointsFor.toFixed(2)}</td>
+                <td className="py-2 text-right tabular-nums">
+                  {(owner.pointsFor / (owner.wins + owner.losses + owner.ties)).toFixed(2)}
+                </td>
               </tr>
             ))}
           </tbody>

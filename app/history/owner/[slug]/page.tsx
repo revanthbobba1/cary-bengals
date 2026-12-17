@@ -16,7 +16,7 @@ export default async function Page({ params }: { params: { slug: string } }) {
   const base = await loadHistoryBase()
   if (!base) notFound()
   const owner = summarizeOwners(base).find((o) => o.slug === params.slug)
-  if (!owner) notFound()
+  if (!owner || base.formerOwnerIds.includes(owner.ownerId)) notFound()
 
   const awardCounts = await loadOwnerAwardCounts(owner.ownerId)
   const member = members.find((m) => m.slug === owner.slug)
@@ -36,7 +36,8 @@ export default async function Page({ params }: { params: { slug: string } }) {
         <p className="text-gray-600 dark:text-gray-400">
           {formatRecord(owner.wins, owner.losses, owner.ties)} regular season ·{' '}
           {(owner.winPct * 100).toFixed(1)}% · {owner.playoffAppearances} playoff appearances in{' '}
-          {owner.seasons} seasons
+          {owner.seasons} seasons · {formatRecord(owner.playoffWins, owner.playoffLosses, 0)} in the
+          playoffs
           {member && (
             <>
               {' · '}

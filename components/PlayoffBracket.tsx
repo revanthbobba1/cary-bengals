@@ -128,36 +128,44 @@ export default function PlayoffBracket({
   }, [highlightWeek])
 
   return (
-    <div ref={scrollerRef} className="relative overflow-x-auto pb-2">
-      <div className="grid min-w-[44rem] grid-cols-3 gap-x-6 gap-y-3">
-        {rounds.map((round, i) => (
-          <h4
-            key={round.week}
-            data-week={round.week}
-            style={cell(i + 1, 1)}
-            className={`text-xs font-semibold uppercase tracking-wide ${
-              round.week === highlightWeek ? 'text-primary-500' : 'text-gray-500 dark:text-gray-400'
-            }`}
-          >
-            {round.name} · Week {round.week}
-          </h4>
-        ))}
-        <Bye slot={quarters.byeSlots[0]} style={cell(1, 2)} {...names} />
-        {game(quarters.matches[0], quarters, cell(1, 3))}
-        {game(quarters.matches[1], quarters, cell(1, 4))}
-        <Bye slot={quarters.byeSlots[1]} style={cell(1, 5)} {...names} />
-        {game(semis.matches[0], semis, cell(2, 2, 2))}
-        {game(semis.matches[1], semis, cell(2, 4, 2))}
-        {game(final.matches[0], final, cell(3, 2, 4))}
-        {thirdPlace && (
-          <div style={cell(3, 6)}>
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-              Third-place game
-            </p>
-            {game(thirdPlace, final)}
-          </div>
-        )}
+    <>
+      {/* Outside the scroller, so it wraps on a phone instead of running off the side. */}
+      <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
+        Reseeded after the quarterfinals: the top seed plays the lowest seed left.
+      </p>
+      <div ref={scrollerRef} className="relative overflow-x-auto pb-2">
+        <div className="grid min-w-[44rem] grid-cols-3 gap-x-6 gap-y-3">
+          {rounds.map((round, i) => (
+            <h4
+              key={round.week}
+              data-week={round.week}
+              style={cell(i + 1, 1)}
+              className={`text-xs font-semibold uppercase tracking-wide ${
+                round.week === highlightWeek
+                  ? 'text-primary-500'
+                  : 'text-gray-500 dark:text-gray-400'
+              }`}
+            >
+              {round.name} · Week {round.week}
+            </h4>
+          ))}
+          <Bye slot={quarters.byeSlots[0]} style={cell(1, 2)} {...names} />
+          {game(quarters.matches[0], quarters, cell(1, 3))}
+          {game(quarters.matches[1], quarters, cell(1, 4))}
+          <Bye slot={quarters.byeSlots[1]} style={cell(1, 5)} {...names} />
+          {game(semis.matches[0], semis, cell(2, 2, 2))}
+          {game(semis.matches[1], semis, cell(2, 4, 2))}
+          {game(final.matches[0], final, cell(3, 2, 4))}
+          {thirdPlace && (
+            <div style={cell(3, 6)}>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                Third-place game
+              </p>
+              {game(thirdPlace, final)}
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </>
   )
 }

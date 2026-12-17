@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import MatchupList from './MatchupList'
 import PlayoffBracket from './PlayoffBracket'
 import OtherPlayoffGames from './OtherPlayoffGames'
+import ChampionshipSpotlight from './ChampionshipSpotlight'
 import WeeklyAwards from './WeeklyAwards'
 import LoserCallout from './LoserCallout'
 import { buildBracketView } from '@/lib/playoffs/bracketView'
@@ -203,6 +204,12 @@ export default function ScheduleWeekBrowser({
         // whole playoffs, the list is one week, and the two are easy to mix up side by side.
         <section className="mb-12 rounded-card border border-primary-500/30 bg-primary-500/[0.03] p-5 dark:bg-primary-500/[0.05]">
           <h2 className="mb-5 text-3xl font-bold text-ink dark:text-gray-100">Playoff picture</h2>
+          <ChampionshipSpotlight
+            rounds={bracket.rounds}
+            teamNameById={teamNameById}
+            teamLogoById={teamLogoById}
+            onSelectMatch={openMatchup}
+          />
           {/* Open by default. Native <details>, so a live-poll refresh leaves it as the reader
               left it. */}
           <details open>

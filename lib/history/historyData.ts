@@ -5,6 +5,7 @@
 // Playoff placement is the exception: matchups carry no winners-bracket flag, so champions are
 // inferred per season in lib/history/bracket.ts from that season's 19 playoff rows.
 
+import siteMetadata from '@/data/siteMetadata'
 import { createPublicClient } from '@/lib/supabase/public'
 import { teamLogoOrAvatar, normalizeName } from '@/lib/memberAvatar'
 import { inferBracket, type Bracket, type PlayoffRow } from '@/lib/history/bracket'
@@ -54,6 +55,9 @@ export interface HistoryBase {
   teamSeasons: TeamSeason[]
   teamsById: Record<string, TeamInfo>
   results: Record<number, SeasonResult>
+  // Owners with no team this season. Their games still count for everyone else; the all-time,
+  // records and transaction lists just don't list them.
+  formerOwnerIds: string[]
 }
 
 export interface OwnerSummary {
@@ -73,6 +77,9 @@ export interface OwnerSummary {
   // Seasons they took the last-place punishment ("the Loser").
   losers: number[]
   playoffAppearances: number
+  // Winners'-bracket games, third place included; consolation games don't count.
+  playoffWins: number
+  playoffLosses: number
   // Regular-season standings rank across seasons.
   bestRank: number
   worstRank: number
@@ -208,7 +215,20 @@ export async function loadHistoryBase(): Promise<HistoryBase | null> {
     results[season] = { season, bracket: inferBracket(rows), loser: findLoser(season) }
   }
 
-  return { seasons, teamSeasons, teamsById, results }
+  // With no teams yet for the current season, nobody can be told apart, so nobody is hidden.
+  const currentOwnerIds = new Set(
+    Object.values(teamsById)
+      .filter((team) => team.season_year === siteMetadata.currentSeason)
+      .map((team) => team.owner_id)
+  )
+  const formerOwnerIds =
+    currentOwnerIds.size === 0
+      ? []
+      : [...new Set(teamSeasons.map((row) => row.owner_id))].filter(
+          (id) => !currentOwnerIds.has(id)
+        )
+
+  return { seasons, teamSeasons, teamsById, results, formerOwnerIds }
 }
 
 // All-time rows per owner, from the team-season rows plus the inferred brackets. Computed here
@@ -233,6 +253,8 @@ export function summarizeOwners(base: HistoryBase): OwnerSummary[] {
       runnerUps: [],
       losers: [],
       playoffAppearances: 0,
+      playoffWins: 0,
+      playoffLosses: 0,
       bestRank: Number.POSITIVE_INFINITY,
       worstRank: 0,
     }
@@ -253,6 +275,17 @@ export function summarizeOwners(base: HistoryBase): OwnerSummary[] {
       if (bracket.playoffTeamIds.includes(row.team_id)) summary.playoffAppearances += 1
       if (bracket.championId === row.team_id) summary.titles.push(row.season_year)
       if (bracket.runnerUpId === row.team_id) summary.runnerUps.push(row.season_year)
+      const games = [
+        ...bracket.quarterfinals,
+        ...bracket.semifinals,
+        bracket.final,
+        bracket.thirdPlace,
+      ]
+      for (const game of games) {
+        if (game.homeTeamId !== row.team_id && game.awayTeamId !== row.team_id) continue
+        if (game.winnerTeamId === row.team_id) summary.playoffWins += 1
+        else summary.playoffLosses += 1
+      }
     }
     byOwner.set(row.owner_id, summary)
   }
