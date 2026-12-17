@@ -240,6 +240,7 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
     awards,
     roundLabel,
     champion,
+    loser,
   } = snapshot
   const videoId = getYoutubeVideoId(latestConference?.youtube_url)
   const conferenceImage =
@@ -282,6 +283,29 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
           </div>
           <span className="ml-auto shrink-0 text-sm font-medium text-primary-600 group-hover:underline dark:text-primary-400">
             See the final →
+          </span>
+        </Link>
+      )}
+
+      {loser && (
+        <Link
+          href="/history?tab=shame"
+          className={`group mb-6 flex items-center gap-4 rounded-card border border-red-300 bg-red-50 px-5 py-4 transition-colors hover:bg-red-100 dark:border-red-900 dark:bg-red-950/30 dark:hover:bg-red-950/50 ${focusRingClasses}`}
+        >
+          <span className="text-4xl" aria-hidden>
+            🚽
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-red-700 dark:text-red-400">
+              {loser.season} Loser
+            </p>
+            <p className="flex items-center gap-2 text-2xl font-bold text-ink dark:text-gray-100">
+              <TeamLogo src={loser.logo} />
+              <span className="truncate">{loser.name}</span>
+            </p>
+          </div>
+          <span className="ml-auto shrink-0 text-sm font-medium text-red-700 group-hover:underline dark:text-red-400">
+            Hall of Shame →
           </span>
         </Link>
       )}

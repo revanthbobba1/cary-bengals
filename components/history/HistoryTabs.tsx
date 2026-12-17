@@ -5,6 +5,7 @@ export const HISTORY_TABS = [
   { key: 'owners', label: 'All-time' },
   { key: 'records', label: 'Records' },
   { key: 'transactions', label: 'Transactions' },
+  { key: 'shame', label: 'Hall of Shame' },
 ] as const
 
 export type HistoryTab = (typeof HISTORY_TABS)[number]['key']

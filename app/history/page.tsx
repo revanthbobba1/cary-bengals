@@ -9,6 +9,8 @@ import PageHeader from '@/components/PageHeader'
 import TransactionStatsView from '@/components/history/TransactionStatsView'
 import { loadHistoryBase, summarizeOwners } from '@/lib/history/historyData'
 import { loadHeadToHead, loadRecords, loadTransactionStats } from '@/lib/history/recordsData'
+import HallOfShame from '@/components/history/HallOfShame'
+import { loadShameData } from '@/lib/supabase/shame'
 
 export const metadata = genPageMetadata({ title: 'League History' })
 
@@ -72,6 +74,10 @@ async function renderTab(
         )}
       </div>
     )
+  }
+
+  if (tab === 'shame') {
+    return <HallOfShame base={base} shame={await loadShameData()} />
   }
 
   if (tab === 'records') {

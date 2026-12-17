@@ -6,6 +6,9 @@ import PollWeekManager from '@/components/PollWeekManager'
 import EspnTeamSync from '@/components/EspnTeamSync'
 import EspnDataRefresh from '@/components/EspnDataRefresh'
 import PressConferenceManager from '@/components/PressConferenceManager'
+import HallOfShameManager from '@/components/HallOfShameManager'
+import siteMetadata from '@/data/siteMetadata'
+import { FIRST_BACKFILLED_SEASON } from '@/lib/espn/firstSeason'
 import AdminSubNav from '@/components/AdminSubNav'
 import PollWeekSelect from '@/components/PollWeekSelect'
 import SubmissionStatusList from '@/components/SubmissionStatusList'
@@ -81,6 +84,17 @@ export default async function CommissionerToolsPage({
   // ballot queries below, so the other tabs skip them.
   const section: CommissionerSection =
     commissionerSections.find((s) => s.id === searchParams.section)?.id ?? 'poll'
+
+  const shame =
+    section === 'shame'
+      ? await Promise.all([
+          supabase.from('loser_punishments').select('season_year, punishment'),
+          supabase
+            .from('shame_media')
+            .select('id, season_year, storage_path, youtube_url, caption')
+            .order('created_at'),
+        ])
+      : null
 
   // League-wide "who has/hasn't submitted" for the selected week. The RPC enforces the commissioner
   // check server-side; the team count lets a stale ballot (roster grew since submission, see
@@ -177,6 +191,22 @@ export default async function CommissionerToolsPage({
         {section === 'press' && (
           <PressConferenceManager existingConferences={pressConferences || []} />
         )}
+
+        {shame &&
+          (shame[0].error || shame[1].error ? (
+            <p className="text-sm text-red-600 dark:text-red-400">
+              Couldn&apos;t load the Hall of Shame. Check that migration 059 has been applied.
+            </p>
+          ) : (
+            <HallOfShameManager
+              seasons={Array.from(
+                { length: siteMetadata.currentSeason - FIRST_BACKFILLED_SEASON + 1 },
+                (_, i) => siteMetadata.currentSeason - i
+              )}
+              punishments={shame[0].data ?? []}
+              media={shame[1].data ?? []}
+            />
+          ))}
 
         {section === 'espn' && (
           <>

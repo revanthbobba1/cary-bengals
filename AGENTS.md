@@ -17,6 +17,11 @@ billing, purchased domains, credit-card-gated trials). Prefer options whose free
 long-standing, stable offering; before proposing a new dependency, state what it costs and what
 would trigger a charge. Current stack (Netlify, Supabase, Render, GitHub Actions) is all on free tiers.
 
+**Limit releases.** Netlify credits on the free tier are limited, and every `develop` → `main`
+merge publishes a production deploy that spends them. Batch finished feature work on `develop` and
+release it together, not after each PR. Don't propose or open a release PR until the planned set of
+work is complete, unless the user asks for one (for example, for an urgent fix).
+
 ## Commands
 
 ```bash
