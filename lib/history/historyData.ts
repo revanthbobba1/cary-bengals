@@ -5,6 +5,7 @@
 // Playoff placement is the exception: matchups carry no winners-bracket flag, so champions are
 // inferred per season in lib/history/bracket.ts from that season's 19 playoff rows.
 
+import siteMetadata from '@/data/siteMetadata'
 import { createPublicClient } from '@/lib/supabase/public'
 import { teamLogoOrAvatar, normalizeName } from '@/lib/memberAvatar'
 import { inferBracket, type Bracket, type PlayoffRow } from '@/lib/history/bracket'
@@ -54,6 +55,9 @@ export interface HistoryBase {
   teamSeasons: TeamSeason[]
   teamsById: Record<string, TeamInfo>
   results: Record<number, SeasonResult>
+  // Owners with no team this season. Their games still count for everyone else; the all-time,
+  // records and transaction lists just don't list them.
+  formerOwnerIds: string[]
 }
 
 export interface OwnerSummary {
@@ -211,7 +215,20 @@ export async function loadHistoryBase(): Promise<HistoryBase | null> {
     results[season] = { season, bracket: inferBracket(rows), loser: findLoser(season) }
   }
 
-  return { seasons, teamSeasons, teamsById, results }
+  // With no teams yet for the current season, nobody can be told apart, so nobody is hidden.
+  const currentOwnerIds = new Set(
+    Object.values(teamsById)
+      .filter((team) => team.season_year === siteMetadata.currentSeason)
+      .map((team) => team.owner_id)
+  )
+  const formerOwnerIds =
+    currentOwnerIds.size === 0
+      ? []
+      : [...new Set(teamSeasons.map((row) => row.owner_id))].filter(
+          (id) => !currentOwnerIds.has(id)
+        )
+
+  return { seasons, teamSeasons, teamsById, results, formerOwnerIds }
 }
 
 // All-time rows per owner, from the team-season rows plus the inferred brackets. Computed here

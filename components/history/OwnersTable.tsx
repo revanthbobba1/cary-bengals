@@ -11,7 +11,7 @@ export default function OwnersTable({ owners }: { owners: OwnerSummary[] }) {
       <p className="text-sm text-gray-500">
         Grouped by owner, since team names change each year. Records and points are regular season
         only. Titles, playoff appearances and playoff records come from each season&apos;s playoff
-        bracket.
+        bracket. Owners no longer in the league aren&apos;t listed.
       </p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[800px] text-left text-sm">

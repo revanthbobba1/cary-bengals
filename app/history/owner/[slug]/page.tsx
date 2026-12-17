@@ -16,7 +16,7 @@ export default async function Page({ params }: { params: { slug: string } }) {
   const base = await loadHistoryBase()
   if (!base) notFound()
   const owner = summarizeOwners(base).find((o) => o.slug === params.slug)
-  if (!owner) notFound()
+  if (!owner || base.formerOwnerIds.includes(owner.ownerId)) notFound()
 
   const awardCounts = await loadOwnerAwardCounts(owner.ownerId)
   const member = members.find((m) => m.slug === owner.slug)
