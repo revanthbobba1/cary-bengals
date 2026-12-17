@@ -11,6 +11,8 @@ import { loadHistoryBase, summarizeOwners } from '@/lib/history/historyData'
 import { loadHeadToHead, loadRecords, loadTransactionStats } from '@/lib/history/recordsData'
 import HallOfShame from '@/components/history/HallOfShame'
 import { loadShameData } from '@/lib/supabase/shame'
+import { loadDecidedLoserId } from '@/lib/playoffs/currentLoser'
+import siteMetadata from '@/data/siteMetadata'
 
 export const metadata = genPageMetadata({ title: 'League History' })
 
@@ -77,7 +79,18 @@ async function renderTab(
   }
 
   if (tab === 'shame') {
-    return <HallOfShame base={base} shame={await loadShameData()} />
+    const season = siteMetadata.currentSeason
+    const [shame, currentLoserId] = await Promise.all([
+      loadShameData(),
+      base.seasons.includes(season) ? null : loadDecidedLoserId(season),
+    ])
+    return (
+      <HallOfShame
+        base={base}
+        shame={shame}
+        current={currentLoserId ? { season, loserId: currentLoserId } : null}
+      />
+    )
   }
 
   if (tab === 'records') {

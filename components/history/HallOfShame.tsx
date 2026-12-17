@@ -10,12 +10,18 @@ import type { ShameData } from '@/lib/supabase/shame'
 export default function HallOfShame({
   base,
   shame,
+  current,
 }: {
   base: HistoryBase
   shame: ShameData | null
+  // The season in progress, once its Loser is settled (base only covers finished seasons).
+  current: { season: number; loserId: string } | null
 }) {
+  const loserIdFor = (season: number) =>
+    season === current?.season ? current.loserId : base.results[season]?.loser?.loserId
   const seasons = [
     ...new Set([
+      ...(current ? [current.season] : []),
       ...base.seasons.filter((year) => base.results[year]?.loser),
       ...(shame?.punishments.map((p) => p.season_year) ?? []),
       ...(shame?.media.map((m) => m.season_year) ?? []),
@@ -30,7 +36,7 @@ export default function HallOfShame({
         </p>
       )}
       {seasons.map((season) => {
-        const loserId = base.results[season]?.loser?.loserId
+        const loserId = loserIdFor(season)
         const team = loserId ? base.teamsById[loserId] : undefined
         const punishment = shame?.punishments.find((p) => p.season_year === season)?.punishment
         const media = shame?.media.filter((m) => m.season_year === season) ?? []
@@ -88,7 +94,7 @@ export default function HallOfShame({
                 })}
               </ul>
             )}
-            {base.results[season]?.loser && (
+            {loserId && (
               <Link
                 href={`/schedule?season=${season}&week=15`}
                 className={`mt-3 inline-block rounded text-sm font-medium text-primary-500 hover:text-primary-600 ${focusRingClasses}`}

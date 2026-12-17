@@ -46,7 +46,9 @@ export default function HallOfShameManager({ seasons, punishments, media }: Prop
       router.refresh()
       toast.success(success)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Something went wrong.')
+      // Supabase query errors are plain objects with a message, not Error instances.
+      const message = (err as { message?: string } | null)?.message
+      toast.error(message || 'Something went wrong.')
     } finally {
       setBusy(false)
     }
@@ -61,7 +63,7 @@ export default function HallOfShameManager({ seasons, punishments, media }: Prop
         ? await supabase.from('loser_punishments').upsert({ season_year: season, punishment: text })
         : await supabase.from('loser_punishments').delete().eq('season_year', season)
       if (error) throw error
-      setDraft(null)
+      // The draft stays: clearing it would show the old text until the refresh arrives.
     }, `${season} punishment saved.`)
   }
 
@@ -99,7 +101,8 @@ export default function HallOfShameManager({ seasons, punishments, media }: Prop
   const addVideo = (e: React.FormEvent) => {
     e.preventDefault()
     const url = youtubeUrl.trim()
-    if (!getYoutubeVideoId(url)) {
+    // The link is shown publicly as typed, so require https as well as a video ID.
+    if (!url.startsWith('https://') || !getYoutubeVideoId(url)) {
       toast.error('Enter a YouTube video link.')
       return
     }
