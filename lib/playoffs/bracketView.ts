@@ -246,11 +246,12 @@ export function buildBracketFromSeeds(
 
     const semiMatches: BracketMatch[] = semisKnown
       ? semiGames.map(toMatch)
-      : byeIds.map((id) => ({
+      : byeIds.map((id, i) => ({
           key: `semi-${id}`,
           matchupId: null,
           top: teamSlot(id, null, false),
-          bottom: emptySlot('Winner of QF'),
+          // Reseeded: the top seed draws the worse of the two quarterfinal winners.
+          bottom: emptySlot(i === 0 ? 'Lowest seed left' : 'Other QF winner'),
         }))
     const finalMatches: BracketMatch[] = finalGame
       ? [toMatch(finalGame)]
