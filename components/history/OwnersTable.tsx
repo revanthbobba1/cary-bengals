@@ -14,7 +14,7 @@ export default function OwnersTable({ owners }: { owners: OwnerSummary[] }) {
         bracket.
       </p>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-left text-sm">
+        <table className="w-full min-w-[800px] text-left text-sm">
           <thead className="text-xs uppercase text-gray-500">
             <tr>
               <th className="py-2 pr-2">Owner</th>
@@ -35,7 +35,13 @@ export default function OwnersTable({ owners }: { owners: OwnerSummary[] }) {
                 Playoff W-L
               </th>
               <th className="py-2 pr-2 text-right">Best / worst</th>
-              <th className="py-2 text-right">Points for</th>
+              <th className="py-2 pr-2 text-right">Points for</th>
+              <th
+                className="py-2 text-right"
+                title="Average points per regular-season game, to compare owners who joined later"
+              >
+                PF / game
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -63,7 +69,10 @@ export default function OwnersTable({ owners }: { owners: OwnerSummary[] }) {
                 <td className="py-2 pr-2 text-right tabular-nums">
                   {owner.bestRank} / {owner.worstRank}
                 </td>
-                <td className="py-2 text-right tabular-nums">{owner.pointsFor.toFixed(2)}</td>
+                <td className="py-2 pr-2 text-right tabular-nums">{owner.pointsFor.toFixed(2)}</td>
+                <td className="py-2 text-right tabular-nums">
+                  {(owner.pointsFor / (owner.wins + owner.losses + owner.ties)).toFixed(2)}
+                </td>
               </tr>
             ))}
           </tbody>
