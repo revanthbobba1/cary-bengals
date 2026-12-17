@@ -9,6 +9,10 @@ import PageHeader from '@/components/PageHeader'
 import TransactionStatsView from '@/components/history/TransactionStatsView'
 import { loadHistoryBase, summarizeOwners } from '@/lib/history/historyData'
 import { loadHeadToHead, loadRecords, loadTransactionStats } from '@/lib/history/recordsData'
+import HallOfShame from '@/components/history/HallOfShame'
+import { loadShameData } from '@/lib/supabase/shame'
+import { loadDecidedLoserId } from '@/lib/playoffs/currentLoser'
+import siteMetadata from '@/data/siteMetadata'
 
 export const metadata = genPageMetadata({ title: 'League History' })
 
@@ -64,9 +68,17 @@ async function renderTab(
             playoff appearances.
           </p>
         )}
-        <OwnersTable owners={summarizeOwners(base)} />
+        <OwnersTable
+          owners={summarizeOwners(base).filter((o) => !base.formerOwnerIds.includes(o.ownerId))}
+        />
         {headToHead ? (
-          <HeadToHeadTable headToHead={headToHead} />
+          <HeadToHeadTable
+            headToHead={headToHead.filter(
+              (row) =>
+                !base.formerOwnerIds.includes(row.owner_id) &&
+                !base.formerOwnerIds.includes(row.opp_owner_id)
+            )}
+          />
         ) : (
           <p>Head-to-head records could not be loaded.</p>
         )}
@@ -74,13 +86,28 @@ async function renderTab(
     )
   }
 
+  if (tab === 'shame') {
+    const season = siteMetadata.currentSeason
+    const [shame, currentLoserId] = await Promise.all([
+      loadShameData(),
+      base.seasons.includes(season) ? null : loadDecidedLoserId(season),
+    ])
+    return (
+      <HallOfShame
+        base={base}
+        shame={shame}
+        current={currentLoserId ? { season, loserId: currentLoserId } : null}
+      />
+    )
+  }
+
   if (tab === 'records') {
-    const data = await loadRecords()
+    const data = await loadRecords(base.formerOwnerIds)
     return data ? <RecordsView data={data} /> : <p>Records could not be loaded.</p>
   }
 
   if (tab === 'transactions') {
-    const stats = await loadTransactionStats(base.seasons)
+    const stats = await loadTransactionStats(base.seasons, base.formerOwnerIds)
     return stats ? (
       <TransactionStatsView stats={stats} />
     ) : (

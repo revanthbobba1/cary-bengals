@@ -1,6 +1,6 @@
 /**
- * Extracts the video ID from a YouTube URL, handling both forms seen in this app's data:
- * `youtube.com/watch?v=ID` and the share-link form `youtu.be/ID?si=...`. Returns null for
+ * Extracts the video ID from a YouTube URL: `youtube.com/watch?v=ID`, the share-link form
+ * `youtu.be/ID?si=...`, and `/shorts/`, `/live/` and `/embed/` links. Returns null for
  * anything else (including Spotify links, or malformed input), so callers can use it directly as
  * a "is this actually a YouTube link" check.
  */
@@ -17,7 +17,9 @@ export function getYoutubeVideoId(url: string | null | undefined): string | null
     }
 
     if (host === 'youtube.com' || host === 'm.youtube.com') {
-      return parsed.searchParams.get('v')
+      // Shorts, live replays and embed links carry the ID in the path instead.
+      const inPath = parsed.pathname.match(/^\/(?:shorts|live|embed)\/([^/]+)/)
+      return inPath ? inPath[1] : parsed.searchParams.get('v')
     }
 
     return null

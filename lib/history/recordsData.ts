@@ -101,9 +101,13 @@ function toStreak(row: Record<string, unknown>): Streak {
   }
 }
 
-export async function loadRecords(): Promise<RecordsData | null> {
+// Former owners are left out inside each query, before the limit, so the lists stay full.
+export async function loadRecords(formerOwnerIds: string[]): Promise<RecordsData | null> {
   const supabase = createPublicClient()
-  const games = () => supabase.from('league_games').select('*').or(SINGLE_WEEK_SCORES)
+  // PostgREST "not in" list. It matches nothing when there is no former owner.
+  const former = `(${formerOwnerIds.map((id) => `"${id}"`).join(',')})`
+  const games = () =>
+    supabase.from('league_games').select('*').or(SINGLE_WEEK_SCORES).not('owner_id', 'in', former)
 
   const results = await Promise.all([
     games()
@@ -133,18 +137,21 @@ export async function loadRecords(): Promise<RecordsData | null> {
       .from('league_streaks')
       .select('*')
       .eq('result', 'W')
+      .not('owner_id', 'in', former)
       .order('length', { ascending: false })
       .limit(5),
     supabase
       .from('league_streaks')
       .select('*')
       .eq('result', 'L')
+      .not('owner_id', 'in', former)
       .order('length', { ascending: false })
       .limit(5),
     supabase
       .from('league_player_games')
       .select('season_year, week_number, player_name, position, owner_name, team_name, points')
       .eq('is_starter', true)
+      .not('owner_id', 'in', former)
       .order('points', { ascending: false })
       .order('season_year')
       .order('week_number')
@@ -152,6 +159,7 @@ export async function loadRecords(): Promise<RecordsData | null> {
     supabase
       .from('league_bench_weeks')
       .select('season_year, week_number, owner_name, team_name, bench_points')
+      .not('owner_id', 'in', former)
       .order('bench_points', { ascending: false })
       .order('season_year')
       .order('week_number')
@@ -239,7 +247,11 @@ export interface TransactionStats {
 
 // `seasons` are the completed seasons, so the bids match the owner-activity table (which the
 // `league_owner_transactions` view limits the same way).
-export async function loadTransactionStats(seasons: number[]): Promise<TransactionStats | null> {
+export async function loadTransactionStats(
+  seasons: number[],
+  formerOwnerIds: string[]
+): Promise<TransactionStats | null> {
+  const former = new Set(formerOwnerIds)
   const supabase = createPublicClient()
   const [ownersResult, bidsResult, teamsResult] = await Promise.all([
     supabase.from('league_owner_transactions').select('*'),
@@ -252,10 +264,11 @@ export async function loadTransactionStats(seasons: number[]): Promise<Transacti
       .order('bid_amount', { ascending: false })
       .order('season_year')
       .order('week_number')
-      .limit(LIST_SIZE),
+      // Extra rows, so the list is still full after former owners' bids are dropped below.
+      .limit(LIST_SIZE * 10),
     supabase
       .from('teams')
-      .select('season_year, espn_team_id, name, owner_name')
+      .select('season_year, espn_team_id, name, owner_name, espn_owner_id')
       .not('espn_team_id', 'is', null)
       .limit(1000),
   ])
@@ -269,28 +282,33 @@ export async function loadTransactionStats(seasons: number[]): Promise<Transacti
     (teamsResult.data ?? []).map((team) => [`${team.season_year}:${team.espn_team_id}`, team])
   )
   return {
-    owners: (ownersResult.data ?? []).map((row) => ({
-      owner_name: row.owner_name,
-      waiver_claims: num(row.waiver_claims),
-      claims_won: num(row.claims_won),
-      claims_lost: num(row.claims_lost),
-      faab_spent: num(row.faab_spent),
-      free_agent_pickups: num(row.free_agent_pickups),
-      trades: num(row.trades),
-    })),
-    biggestBids: (bidsResult.data ?? []).map((row) => {
-      const team = teamByKey.get(`${row.season_year}:${row.espn_team_id}`)
-      const added = (row.items as { action: string; player_name: string }[]).find(
-        (item) => item.action === 'ADD'
-      )
-      return {
-        season_year: row.season_year,
-        week_number: row.week_number,
-        team_name: team?.name ?? `Team ${row.espn_team_id}`,
-        owner_name: team?.owner_name ?? '',
-        bid_amount: num(row.bid_amount),
-        player_name: added?.player_name ?? 'Unknown player',
-      }
-    }),
+    owners: (ownersResult.data ?? [])
+      .filter((row) => !former.has(row.owner_id))
+      .map((row) => ({
+        owner_name: row.owner_name,
+        waiver_claims: num(row.waiver_claims),
+        claims_won: num(row.claims_won),
+        claims_lost: num(row.claims_lost),
+        faab_spent: num(row.faab_spent),
+        free_agent_pickups: num(row.free_agent_pickups),
+        trades: num(row.trades),
+      })),
+    biggestBids: (bidsResult.data ?? [])
+      .map((row) => ({ row, team: teamByKey.get(`${row.season_year}:${row.espn_team_id}`) }))
+      .filter(({ team }) => !former.has(team?.espn_owner_id))
+      .slice(0, LIST_SIZE)
+      .map(({ row, team }) => {
+        const added = (row.items as { action: string; player_name: string }[]).find(
+          (item) => item.action === 'ADD'
+        )
+        return {
+          season_year: row.season_year,
+          week_number: row.week_number,
+          team_name: team?.name ?? `Team ${row.espn_team_id}`,
+          owner_name: team?.owner_name ?? '',
+          bid_amount: num(row.bid_amount),
+          player_name: added?.player_name ?? 'Unknown player',
+        }
+      }),
   }
 }

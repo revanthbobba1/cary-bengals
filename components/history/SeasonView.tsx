@@ -67,12 +67,16 @@ export default function SeasonView({ base, season }: { base: HistoryBase; season
             <TeamLabel team={champion} />
           </p>
           <p className="text-gray-600 dark:text-gray-400">
-            <Link
-              href={`/history/owner/${ownerSlug(champion.owner_name)}`}
-              className="hover:underline"
-            >
-              {champion.owner_name}
-            </Link>
+            {base.formerOwnerIds.includes(champion.owner_id) ? (
+              champion.owner_name
+            ) : (
+              <Link
+                href={`/history/owner/${ownerSlug(champion.owner_name)}`}
+                className="hover:underline"
+              >
+                {champion.owner_name}
+              </Link>
+            )}
           </p>
           <p className="pt-3 text-sm text-gray-500">
             Runner-up: {runnerUp.name} ({runnerUp.owner_name})
