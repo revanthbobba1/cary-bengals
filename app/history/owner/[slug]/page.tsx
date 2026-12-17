@@ -36,7 +36,8 @@ export default async function Page({ params }: { params: { slug: string } }) {
         <p className="text-gray-600 dark:text-gray-400">
           {formatRecord(owner.wins, owner.losses, owner.ties)} regular season ·{' '}
           {(owner.winPct * 100).toFixed(1)}% · {owner.playoffAppearances} playoff appearances in{' '}
-          {owner.seasons} seasons
+          {owner.seasons} seasons · {formatRecord(owner.playoffWins, owner.playoffLosses, 0)} in the
+          playoffs
           {member && (
             <>
               {' · '}

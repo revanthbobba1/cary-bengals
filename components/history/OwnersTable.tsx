@@ -10,7 +10,8 @@ export default function OwnersTable({ owners }: { owners: OwnerSummary[] }) {
     <div className="space-y-3">
       <p className="text-sm text-gray-500">
         Grouped by owner, since team names change each year. Records and points are regular season
-        only. Titles and playoff appearances come from each season&apos;s playoff bracket.
+        only. Titles, playoff appearances and playoff records come from each season&apos;s playoff
+        bracket.
       </p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] text-left text-sm">
@@ -27,6 +28,12 @@ export default function OwnersTable({ owners }: { owners: OwnerSummary[] }) {
                 Losers
               </th>
               <th className="py-2 pr-2 text-right">Playoffs</th>
+              <th
+                className="py-2 pr-2 text-right"
+                title="Wins and losses in the championship bracket, including third-place games"
+              >
+                Playoff W-L
+              </th>
               <th className="py-2 pr-2 text-right">Best / worst</th>
               <th className="py-2 text-right">Points for</th>
             </tr>
@@ -49,6 +56,9 @@ export default function OwnersTable({ owners }: { owners: OwnerSummary[] }) {
                 <td className="py-2 pr-2 text-right tabular-nums">{owner.losers.length}</td>
                 <td className="py-2 pr-2 text-right tabular-nums">
                   {owner.playoffAppearances}/{owner.seasons}
+                </td>
+                <td className="py-2 pr-2 text-right tabular-nums">
+                  {formatRecord(owner.playoffWins, owner.playoffLosses, 0)}
                 </td>
                 <td className="py-2 pr-2 text-right tabular-nums">
                   {owner.bestRank} / {owner.worstRank}

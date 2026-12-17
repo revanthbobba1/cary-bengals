@@ -73,6 +73,9 @@ export interface OwnerSummary {
   // Seasons they took the last-place punishment ("the Loser").
   losers: number[]
   playoffAppearances: number
+  // Winners'-bracket games, third place included; consolation games don't count.
+  playoffWins: number
+  playoffLosses: number
   // Regular-season standings rank across seasons.
   bestRank: number
   worstRank: number
@@ -233,6 +236,8 @@ export function summarizeOwners(base: HistoryBase): OwnerSummary[] {
       runnerUps: [],
       losers: [],
       playoffAppearances: 0,
+      playoffWins: 0,
+      playoffLosses: 0,
       bestRank: Number.POSITIVE_INFINITY,
       worstRank: 0,
     }
@@ -253,6 +258,17 @@ export function summarizeOwners(base: HistoryBase): OwnerSummary[] {
       if (bracket.playoffTeamIds.includes(row.team_id)) summary.playoffAppearances += 1
       if (bracket.championId === row.team_id) summary.titles.push(row.season_year)
       if (bracket.runnerUpId === row.team_id) summary.runnerUps.push(row.season_year)
+      const games = [
+        ...bracket.quarterfinals,
+        ...bracket.semifinals,
+        bracket.final,
+        bracket.thirdPlace,
+      ]
+      for (const game of games) {
+        if (game.homeTeamId !== row.team_id && game.awayTeamId !== row.team_id) continue
+        if (game.winnerTeamId === row.team_id) summary.playoffWins += 1
+        else summary.playoffLosses += 1
+      }
     }
     byOwner.set(row.owner_id, summary)
   }
