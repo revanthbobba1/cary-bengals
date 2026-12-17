@@ -1,11 +1,12 @@
 import Link from 'next/link'
 import { focusRingClasses } from '@/lib/focusRing'
 
-export type CommissionerSection = 'poll' | 'press' | 'espn'
+export type CommissionerSection = 'poll' | 'press' | 'shame' | 'espn'
 
 export const commissionerSections: Array<{ id: CommissionerSection; label: string }> = [
   { id: 'poll', label: 'Poll' },
   { id: 'press', label: 'Press Conferences' },
+  { id: 'shame', label: 'Hall of Shame' },
   { id: 'espn', label: 'ESPN Sync' },
 ]
 
