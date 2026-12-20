@@ -1,6 +1,14 @@
+import Link from 'next/link'
+import { rivalryHref } from '@/lib/history/rivalry'
 import type { HeadToHead } from '@/lib/history/recordsData'
 
-export default function HeadToHeadTable({ headToHead }: { headToHead: HeadToHead[] }) {
+export default function HeadToHeadTable({
+  headToHead,
+  slugByOwnerId,
+}: {
+  headToHead: HeadToHead[]
+  slugByOwnerId: Record<string, string>
+}) {
   // Matrix rows/columns are the owners present in the head-to-head view, in name order.
   const owners = [
     ...new Map(headToHead.map((row) => [row.owner_id, row.owner_name])).entries(),
@@ -12,7 +20,8 @@ export default function HeadToHeadTable({ headToHead }: { headToHead: HeadToHead
       <h2 className="pb-3 text-xl font-bold text-ink dark:text-gray-100">Head-to-head</h2>
       <p className="pb-3 text-sm text-gray-500">
         Each row shows the owner&apos;s record against the owner in each column. Playoff and
-        consolation games are included. Owners no longer in the league aren&apos;t shown.
+        consolation games are included. Owners no longer in the league aren&apos;t shown. Select a
+        record to open the rivalry.
       </p>
       <div className="overflow-x-auto">
         <table className="text-center text-xs">
@@ -46,8 +55,14 @@ export default function HeadToHeadTable({ headToHead }: { headToHead: HeadToHead
                         : ''
                   return (
                     <td key={colId} className={`p-2 tabular-nums ${tone}`}>
-                      {record.wins}-{record.losses}
-                      {record.ties > 0 ? `-${record.ties}` : ''}
+                      <Link
+                        href={rivalryHref(slugByOwnerId[rowId], slugByOwnerId[colId])}
+                        aria-label={`${rowName} vs ${record.opp_owner_name} rivalry`}
+                        className="hover:underline"
+                      >
+                        {record.wins}-{record.losses}
+                        {record.ties > 0 ? `-${record.ties}` : ''}
+                      </Link>
                     </td>
                   )
                 })}
