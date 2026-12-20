@@ -3,7 +3,13 @@
 
 import { createPublicClient } from '@/lib/supabase/public'
 import { normalizeName } from '@/lib/memberAvatar'
-import { num, summarizeOwners, type HistoryBase, type TeamInfo } from '@/lib/history/historyData'
+import {
+  loadHistoryBase,
+  num,
+  summarizeOwners,
+  type HistoryBase,
+  type TeamInfo,
+} from '@/lib/history/historyData'
 import { SINGLE_WEEK_PLAYOFFS_FROM } from '@/lib/history/recordsData'
 
 export interface Meeting {
@@ -200,6 +206,29 @@ export function rivalSlugs(base: HistoryBase): Record<string, string> {
       .filter((o) => !base.formerOwnerIds.includes(o.ownerId))
       .map((o) => [o.ownerId, o.slug])
   )
+}
+
+const TEAM_SLUG_CACHE_MS = 10 * 60 * 1000
+let teamSlugCache: { at: number; slugs: Record<string, string> } | null = null
+
+// Team id -> rivalry slug, for /schedule. That page refreshes every minute during games, and who
+// owns which team doesn't change mid-game, so each server instance keeps the answer briefly
+// instead of reloading the league history every time.
+export async function loadRivalSlugsByTeamId(): Promise<Record<string, string>> {
+  if (teamSlugCache && Date.now() - teamSlugCache.at < TEAM_SLUG_CACHE_MS) {
+    return teamSlugCache.slugs
+  }
+  const base = await loadHistoryBase()
+  // A failed load isn't kept, so the next request tries again.
+  if (!base) return {}
+  const byOwner = rivalSlugs(base)
+  const slugs = Object.fromEntries(
+    Object.values(base.teamsById)
+      .filter((team) => byOwner[team.owner_id])
+      .map((team) => [team.id, byOwner[team.owner_id]])
+  )
+  teamSlugCache = { at: Date.now(), slugs }
+  return slugs
 }
 
 export function rivalryHref(slug: string, oppSlug: string): string {
