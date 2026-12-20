@@ -1,6 +1,6 @@
 ---
 name: release-summary
-description: Generates a non-technical, commissioner-facing summary of what's changing in a develop→main release for Cary Bengals Fantasy Football, and posts it as the top of the release PR's description. Use whenever opening or updating a develop→main release PR in this repo — propose it as a standard step, the same way a code-review pass gets proposed.
+description: Generates a non-technical, commissioner-facing summary of what's changing in a develop→main release for Cary Bengals Fantasy Football, and posts it as the top of the release PR's description. Use whenever opening or updating a develop→main release PR in this repo — add it as a standard step, without asking first.
 user-invocable: true
 ---
 
@@ -15,10 +15,11 @@ stays as-is below it — don't delete or replace it, this is additive).
 
 ## When to run this
 
-Whenever opening or updating a develop→main release PR in this repo,
-propose running this and wait for confirmation before posting anything —
-same pattern as proposing a code-review pass. Don't run it unprompted on
+Whenever opening or updating a develop→main release PR in this repo, write
+the summary and post it without asking for confirmation. Don't run it on
 PRs into `develop` (feature branches) — only release PRs targeting `main`.
+Posting the summary doesn't cover merging the release, which still needs the
+user's go-ahead.
 
 ## How to gather the changes
 
