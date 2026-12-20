@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
 import { focusRingClasses } from '@/lib/focusRing'
 import MatchupBoxScore from '@/components/MatchupBoxScore'
 import TeamLogo from '@/components/TeamLogo'
@@ -47,6 +48,8 @@ interface Props {
   }
   // Opens this matchup's box score and scrolls to it (see the bracket on /schedule).
   focusedMatchup?: { id: string } | null
+  // Matchup id -> the two owners' rivalry page, shown under an opened box score.
+  rivalryHrefById?: Record<string, string>
 }
 
 // Rendered by /schedule (one week at a time, via ScheduleWeekBrowser) and /admin/poll's "last
@@ -60,6 +63,7 @@ export default function MatchupList({
   playoffTags,
   loading = false,
   focusedMatchup,
+  rivalryHrefById,
 }: Props) {
   const [expandedMatchupId, setExpandedMatchupId] = useState<string | null>(null)
 
@@ -235,6 +239,14 @@ export default function MatchupList({
                   home={matchup.home_player_scores}
                   away={matchup.away_player_scores}
                 />
+                {rivalryHrefById?.[matchup.id] && (
+                  <Link
+                    href={rivalryHrefById[matchup.id]}
+                    className="mt-3 inline-block text-sm text-primary-500 hover:underline"
+                  >
+                    All-time series →
+                  </Link>
+                )}
               </div>
             )}
           </li>

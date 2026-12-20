@@ -8,6 +8,7 @@ import { members } from '@/data/members'
 import { loadHistoryBase, summarizeOwners } from '@/lib/history/historyData'
 import { loadOwnerAwardCounts } from '@/lib/awards/ownerAwards'
 import { AWARD_META } from '@/lib/awards/weeklyAwards'
+import { rivalryHref } from '@/lib/history/rivalry'
 
 export const metadata = genPageMetadata({ title: 'League History' })
 export const dynamic = 'force-dynamic'
@@ -15,8 +16,12 @@ export const dynamic = 'force-dynamic'
 export default async function Page({ params }: { params: { slug: string } }) {
   const base = await loadHistoryBase()
   if (!base) notFound()
-  const owner = summarizeOwners(base).find((o) => o.slug === params.slug)
-  if (!owner || base.formerOwnerIds.includes(owner.ownerId)) notFound()
+  const owners = summarizeOwners(base).filter((o) => !base.formerOwnerIds.includes(o.ownerId))
+  const owner = owners.find((o) => o.slug === params.slug)
+  if (!owner) notFound()
+  const rivals = owners
+    .filter((o) => o.ownerId !== owner.ownerId)
+    .sort((a, b) => a.name.localeCompare(b.name))
 
   const awardCounts = await loadOwnerAwardCounts(owner.ownerId)
   const member = members.find((m) => m.slug === owner.slug)
@@ -82,6 +87,22 @@ export default async function Page({ params }: { params: { slug: string } }) {
             ))}
           </ul>
         )}
+      </section>
+
+      <section>
+        <h2 className="pb-3 text-xl font-bold text-ink dark:text-gray-100">Rivalries</h2>
+        <ul className="flex flex-wrap gap-2">
+          {rivals.map((rival) => (
+            <li key={rival.ownerId}>
+              <Link
+                href={rivalryHref(owner.slug, rival.slug)}
+                className="inline-block rounded-full bg-gray-100 px-3 py-1 text-sm text-ink hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
+              >
+                vs {members.find((m) => m.slug === rival.slug)?.name ?? rival.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section>

@@ -3,6 +3,8 @@ import siteMetadata from '@/data/siteMetadata'
 import { loadScheduleData, loadScheduleSeasons } from '@/lib/espn/scheduleData'
 import ScheduleWeekBrowser from '@/components/ScheduleWeekBrowser'
 import PageHeader from '@/components/PageHeader'
+import { loadHistoryBase } from '@/lib/history/historyData'
+import { rivalryHref, rivalSlugs } from '@/lib/history/rivalry'
 
 export const metadata = genPageMetadata({ title: 'Schedule' })
 
@@ -40,9 +42,25 @@ export default async function Page({
   const initialWeek = Number.isFinite(parsedWeek) ? parsedWeek : null
 
   // Box-score rows are loaded for the viewed week only; picking another week re-runs this.
-  const { currentWeek, teamNameById, teamLogoById, matchups } = await loadScheduleData(season, {
-    playerScoresForWeek: initialWeek,
-  })
+  const [{ currentWeek, teamNameById, teamLogoById, matchups }, history] = await Promise.all([
+    loadScheduleData(season, { playerScoresForWeek: initialWeek }),
+    loadHistoryBase(),
+  ])
+
+  // Matchup id -> rivalry page, for games between two owners who have one.
+  const rivalryHrefById: Record<string, string> = {}
+  if (history) {
+    const slugs = rivalSlugs(history)
+    const slugOf = (teamId: string | null) => {
+      const team = teamId ? history.teamsById[teamId] : undefined
+      return team ? slugs[team.owner_id] : undefined
+    }
+    for (const matchup of matchups) {
+      const home = slugOf(matchup.home_team_id)
+      const away = slugOf(matchup.away_team_id)
+      if (home && away) rivalryHrefById[matchup.id] = rivalryHref(home, away)
+    }
+  }
 
   return (
     <div className="container pb-12">
@@ -57,6 +75,7 @@ export default async function Page({
         seasons={seasons}
         season={season}
         currentSeason={currentSeason}
+        rivalryHrefById={rivalryHrefById}
       />
     </div>
   )

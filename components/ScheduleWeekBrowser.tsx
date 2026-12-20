@@ -35,9 +35,11 @@ interface Props {
   seasons: number[]
   season: number
   currentSeason: number
+  rivalryHrefById: Record<string, string>
 }
 
 export default function ScheduleWeekBrowser({
+  rivalryHrefById,
   matchups,
   teamNameById,
   teamLogoById,
@@ -285,6 +287,7 @@ export default function ScheduleWeekBrowser({
           }
           focusedMatchup={focusedMatchup}
           loading={isPending}
+          rivalryHrefById={rivalryHrefById}
           allowExpand
         />
       </section>
