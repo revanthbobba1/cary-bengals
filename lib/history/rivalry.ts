@@ -1,5 +1,5 @@
-// All-time head-to-head between two owners (issue #232): completed seasons plus this season's
-// finished games. The head-to-head table adds the same games, so the two agree.
+// All-time head-to-head between two owners (issue #232). Reads the same `league_games` view as
+// the head-to-head table, so the two always agree.
 
 import { createPublicClient } from '@/lib/supabase/public'
 import { normalizeName } from '@/lib/memberAvatar'
@@ -10,8 +10,7 @@ import {
   type HistoryBase,
   type TeamInfo,
 } from '@/lib/history/historyData'
-import { SINGLE_WEEK_PLAYOFFS_FROM, type HeadToHead } from '@/lib/history/recordsData'
-import siteMetadata from '@/data/siteMetadata'
+import { SINGLE_WEEK_PLAYOFFS_FROM } from '@/lib/history/recordsData'
 
 export interface Meeting {
   season_year: number
@@ -116,89 +115,7 @@ export function summarizeRivalry(meetings: Meeting[]): RivalrySummary {
   return summary
 }
 
-type OwnerGame = Meeting & { owner_id: string; opp_owner_id: string }
-
-// The `league_games` view only holds completed seasons, so this season's finished games are read
-// from `matchups`, one entry per side. Empty once the view has the season.
-export async function loadCurrentSeasonGames(base: HistoryBase): Promise<OwnerGame[] | null> {
-  const season = siteMetadata.currentSeason
-  if (base.seasons.includes(season)) return []
-  const { data, error } = await createPublicClient()
-    .from('matchups')
-    .select('week_number, is_playoffs, home_team_id, away_team_id, home_score, away_score, winner')
-    .eq('season_year', season)
-    .eq('is_bye', false)
-    .neq('winner', 'UNDECIDED')
-    .order('week_number')
-  if (error) {
-    console.error('Failed to load this season’s games:', error)
-    return null
-  }
-  return data.flatMap((row) =>
-    (['HOME', 'AWAY'] as const).flatMap((side): OwnerGame[] => {
-      const home = side === 'HOME'
-      const team = base.teamsById[home ? row.home_team_id : row.away_team_id]
-      const opp = base.teamsById[home ? row.away_team_id : row.home_team_id]
-      if (!team || !opp) return []
-      return [
-        {
-          season_year: season,
-          week_number: row.week_number,
-          is_playoffs: row.is_playoffs,
-          owner_id: team.owner_id,
-          opp_owner_id: opp.owner_id,
-          team_id: team.id,
-          opp_team_id: opp.id,
-          team_name: team.name,
-          opp_team_name: opp.name,
-          pf: num(home ? row.home_score : row.away_score),
-          pa: num(home ? row.away_score : row.home_score),
-          result: row.winner === 'TIE' ? 'T' : row.winner === side ? 'W' : 'L',
-        },
-      ]
-    })
-  )
-}
-
-// The head-to-head view's records with this season's games added. Only owners who have a rivalry
-// page are added, so every record in the grid can be opened.
-export async function addCurrentSeason(
-  base: HistoryBase,
-  records: HeadToHead[]
-): Promise<HeadToHead[] | null> {
-  const games = await loadCurrentSeasonGames(base)
-  if (!games) return null
-  const slugs = rivalSlugs(base)
-  const names = new Map(summarizeOwners(base).map((o) => [o.ownerId, o.name]))
-  const byPair = new Map(records.map((row) => [`${row.owner_id}|${row.opp_owner_id}`, { ...row }]))
-  for (const game of games) {
-    if (!slugs[game.owner_id] || !slugs[game.opp_owner_id]) continue
-    const key = `${game.owner_id}|${game.opp_owner_id}`
-    const row = byPair.get(key) ?? {
-      owner_id: game.owner_id,
-      opp_owner_id: game.opp_owner_id,
-      owner_name: names.get(game.owner_id) as string,
-      opp_owner_name: names.get(game.opp_owner_id) as string,
-      wins: 0,
-      losses: 0,
-      ties: 0,
-    }
-    if (game.result === 'W') row.wins += 1
-    else if (game.result === 'L') row.losses += 1
-    else row.ties += 1
-    byPair.set(key, row)
-  }
-  return [...byPair.values()]
-}
-
-// Every finished meeting, oldest first.
-export async function loadMeetings(
-  base: HistoryBase,
-  ownerId: string,
-  oppOwnerId: string
-): Promise<Meeting[] | null> {
-  const current = await loadCurrentSeasonGames(base)
-  if (!current) return null
+export async function loadMeetings(ownerId: string, oppOwnerId: string): Promise<Meeting[] | null> {
   const { data, error } = await createPublicClient()
     .from('league_games')
     .select(
@@ -212,15 +129,11 @@ export async function loadMeetings(
     console.error('Failed to load rivalry games:', error)
     return null
   }
-  const past = (data as Record<string, unknown>[]).map((row) => ({
+  return (data as Record<string, unknown>[]).map((row) => ({
     ...(row as unknown as Meeting),
     pf: num(row.pf),
     pa: num(row.pa),
   }))
-  return [
-    ...past,
-    ...current.filter((g) => g.owner_id === ownerId && g.opp_owner_id === oppOwnerId),
-  ]
 }
 
 interface ArticleRow {

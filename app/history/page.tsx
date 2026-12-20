@@ -7,7 +7,7 @@ import HeadToHeadTable from '@/components/history/HeadToHeadTable'
 import RecordsView from '@/components/history/RecordsView'
 import PageHeader from '@/components/PageHeader'
 import ReportCard from '@/components/history/ReportCard'
-import { addCurrentSeason, rivalSlugs } from '@/lib/history/rivalry'
+import { rivalSlugs } from '@/lib/history/rivalry'
 import TransactionStatsView from '@/components/history/TransactionStatsView'
 import { loadHistoryBase, summarizeOwners } from '@/lib/history/historyData'
 import { loadHeadToHead, loadRecords, loadTransactionStats } from '@/lib/history/recordsData'
@@ -40,7 +40,7 @@ export default async function Page({
     <div className="container pb-12">
       <PageHeader
         title="League History"
-        subtitle="Past champions, standings and records for the league. A season appears once it has finished."
+        subtitle="Past champions, standings and records for the league. Titles are added once a season finishes."
       />
       <HistoryTabs active={tab} />
       {!base || base.seasons.length === 0 ? (
@@ -59,8 +59,7 @@ async function renderTab(
 ) {
   if (tab === 'owners') {
     // Titles and playoff appearances need an inferred bracket; say so if a season has none.
-    const completed = await loadHeadToHead()
-    const headToHead = completed && (await addCurrentSeason(base, completed))
+    const headToHead = await loadHeadToHead()
     const missing = base.seasons.filter((year) => !base.results[year]?.bracket)
     return (
       <div className="space-y-4">
@@ -115,7 +114,10 @@ async function renderTab(
   }
 
   if (tab === 'transactions') {
-    const stats = await loadTransactionStats(base.seasons, base.formerOwnerIds)
+    const stats = await loadTransactionStats(
+      [...new Set([siteMetadata.currentSeason, ...base.seasons])],
+      base.formerOwnerIds
+    )
     return stats ? (
       <TransactionStatsView stats={stats} />
     ) : (
@@ -123,11 +125,19 @@ async function renderTab(
     )
   }
 
-  const season = base.seasons.includes(requestedSeason) ? requestedSeason : base.seasons[0]
+  // The season in progress is offered too; the latest champion stays the default.
+  const current = base.inProgressTeamSeasons[0]?.season_year
+  const options = current ? [current, ...base.seasons] : base.seasons
+  const season = options.includes(requestedSeason) ? requestedSeason : base.seasons[0]
+  const inProgress = season === current
   return (
     <div className="space-y-6">
-      {base.seasons.length > 1 && <SeasonSelect seasons={base.seasons} season={season} />}
-      <SeasonView base={base} season={season} />
+      {options.length > 1 && <SeasonSelect seasons={options} season={season} />}
+      <SeasonView
+        base={inProgress ? { ...base, teamSeasons: base.inProgressTeamSeasons } : base}
+        season={season}
+        inProgress={inProgress}
+      />
     </div>
   )
 }

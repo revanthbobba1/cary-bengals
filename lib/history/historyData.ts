@@ -31,6 +31,8 @@ export interface TeamSeason {
   all_play_ties: number
   standings_rank: number
   points_for_rank: number
+  // Missing until migration 060 is applied, when the view only holds completed seasons.
+  season_complete?: boolean
 }
 
 export interface TeamInfo {
@@ -53,6 +55,9 @@ export interface HistoryBase {
   // Completed seasons, newest first.
   seasons: number[]
   teamSeasons: TeamSeason[]
+  // Standings so far for the season in progress. Kept apart from `teamSeasons` because nothing
+  // about that season is decided yet.
+  inProgressTeamSeasons: TeamSeason[]
   teamsById: Record<string, TeamInfo>
   results: Record<number, SeasonResult>
   // Owners with no team this season. Their games still count for everyone else; the all-time,
@@ -140,7 +145,7 @@ export async function loadHistoryBase(): Promise<HistoryBase | null> {
     console.error('League history hit the row cap; older seasons may be missing.')
   }
 
-  const teamSeasons: TeamSeason[] = (teamSeasonsResult.data ?? []).map((row) => ({
+  const allTeamSeasons: TeamSeason[] = (teamSeasonsResult.data ?? []).map((row) => ({
     ...row,
     wins: num(row.wins),
     losses: num(row.losses),
@@ -153,6 +158,9 @@ export async function loadHistoryBase(): Promise<HistoryBase | null> {
     standings_rank: num(row.standings_rank),
     points_for_rank: num(row.points_for_rank),
   }))
+
+  const teamSeasons = allTeamSeasons.filter((row) => row.season_complete !== false)
+  const inProgressTeamSeasons = allTeamSeasons.filter((row) => row.season_complete === false)
 
   const teamsById: Record<string, TeamInfo> = {}
   for (const team of teamsResult.data ?? []) {
@@ -228,7 +236,7 @@ export async function loadHistoryBase(): Promise<HistoryBase | null> {
           (id) => !currentOwnerIds.has(id)
         )
 
-  return { seasons, teamSeasons, teamsById, results, formerOwnerIds }
+  return { seasons, teamSeasons, inProgressTeamSeasons, teamsById, results, formerOwnerIds }
 }
 
 // All-time rows per owner, from the team-season rows plus the inferred brackets. Computed here
@@ -288,6 +296,17 @@ export function summarizeOwners(base: HistoryBase): OwnerSummary[] {
       }
     }
     byOwner.set(row.owner_id, summary)
+  }
+  // The season in progress adds to records and points only. Seasons played, ranks, titles and
+  // playoff numbers wait until it is complete.
+  for (const row of base.inProgressTeamSeasons) {
+    const summary = byOwner.get(row.owner_id)
+    if (!summary) continue
+    summary.wins += row.wins
+    summary.losses += row.losses
+    summary.ties += row.ties
+    summary.pointsFor += row.points_for
+    summary.pointsAgainst += row.points_against
   }
   return [...byOwner.values()]
     .map((summary) => ({ ...summary, winPct: winPct(summary.wins, summary.losses, summary.ties) }))

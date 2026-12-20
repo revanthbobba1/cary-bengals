@@ -18,7 +18,7 @@ export async function GET(
   const opponent = owners.find((o) => o.slug === params.opponent)
   if (!owner || !opponent || owner === opponent) return new Response('Not found', { status: 404 })
 
-  const meetings = await loadMeetings(base, owner.ownerId, opponent.ownerId)
+  const meetings = await loadMeetings(owner.ownerId, opponent.ownerId)
   if (!meetings) return new Response('Unavailable', { status: 503 })
   const { wins, losses, ties } = summarizeRivalry(meetings)
 

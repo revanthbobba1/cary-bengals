@@ -41,7 +41,7 @@ export default async function Page({ params }: { params: Params }) {
   if (!owner || !opponent || owner.ownerId === opponent.ownerId) notFound()
 
   const [meetings, articles] = await Promise.all([
-    loadMeetings(base, owner.ownerId, opponent.ownerId),
+    loadMeetings(owner.ownerId, opponent.ownerId),
     loadRivalryArticles(base.teamsById, owner.ownerId, opponent.ownerId),
   ])
   const name = displayName(owner.slug, owner.name)
@@ -64,7 +64,7 @@ export default async function Page({ params }: { params: Params }) {
           {name} vs {oppName}
         </h1>
         <p className="text-gray-600 dark:text-gray-400">
-          Every meeting, including this season&apos;s finished games.{' '}
+          Every finished meeting.{' '}
           <Link href={rivalryHref(opponent.slug, owner.slug)} className="hover:underline">
             View from {oppName}&apos;s side
           </Link>

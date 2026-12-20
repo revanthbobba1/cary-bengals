@@ -35,7 +35,7 @@ export default async function Page({ params }: { params: { slug: string } }) {
 
   const awardCounts = await loadOwnerAwardCounts(owner.ownerId)
   const member = members.find((m) => m.slug === owner.slug)
-  const seasons = base.teamSeasons
+  const seasons = [...base.inProgressTeamSeasons, ...base.teamSeasons]
     .filter((row) => row.owner_id === owner.ownerId)
     .sort((a, b) => b.season_year - a.season_year)
 
@@ -143,6 +143,9 @@ export default async function Page({ params }: { params: { slug: string } }) {
                     >
                       {row.season_year}
                     </Link>
+                    {row.season_complete === false && (
+                      <span className="block text-xs text-gray-500">in progress</span>
+                    )}
                   </td>
                   <td className="py-2 pr-2">
                     <span className="inline-flex items-center gap-2">
