@@ -112,6 +112,11 @@ Login failures should remain generic to avoid user enumeration.
   when relevant.
 - Update CSP rules when adding external scripts, images, analytics, or API domains.
 - Create feature branches from `develop`.
+- Claude Code's new worktrees start from `origin/main`. For feature work, before making changes,
+  run `git fetch origin && git switch -c feature/<name> origin/develop` inside the worktree.
+- In a new worktree, run `yarn install` before building (and `uv sync` in `backend/` for backend
+  work). `.worktreeinclude` copies the env files into worktrees Claude Code creates; after a manual
+  `git worktree add`, copy them yourself.
 - Open pull requests against `develop`, not `main`.
 - Close an issue as soon as its PR merges into `develop`; don't wait for the release to `main`.
   GitHub's `Closes #N` keyword only auto-closes on merges to the default branch (`main`), so after
