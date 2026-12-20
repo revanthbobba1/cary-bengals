@@ -3,6 +3,8 @@ import siteMetadata from '@/data/siteMetadata'
 import { loadScheduleData, loadScheduleSeasons } from '@/lib/espn/scheduleData'
 import ScheduleWeekBrowser from '@/components/ScheduleWeekBrowser'
 import PageHeader from '@/components/PageHeader'
+import { loadHistoryBase, ownerSlug } from '@/lib/history/historyData'
+import { rivalryHref } from '@/lib/history/rivalry'
 
 export const metadata = genPageMetadata({ title: 'Schedule' })
 
@@ -44,6 +46,23 @@ export default async function Page({
     playerScoresForWeek: initialWeek,
   })
 
+  // Matchup id -> rivalry page, for games between two owners still in the league.
+  const rivalryHrefById: Record<string, string> = {}
+  const history = await loadHistoryBase()
+  if (history) {
+    const slugOf = (teamId: string | null) => {
+      const team = teamId ? history.teamsById[teamId] : undefined
+      return team && !history.formerOwnerIds.includes(team.owner_id)
+        ? ownerSlug(team.owner_name)
+        : null
+    }
+    for (const matchup of matchups) {
+      const home = slugOf(matchup.home_team_id)
+      const away = slugOf(matchup.away_team_id)
+      if (home && away) rivalryHrefById[matchup.id] = rivalryHref(home, away)
+    }
+  }
+
   return (
     <div className="container pb-12">
       <PageHeader title="Schedule" subtitle="Weekly matchups and box scores" />
@@ -57,6 +76,7 @@ export default async function Page({
         seasons={seasons}
         season={season}
         currentSeason={currentSeason}
+        rivalryHrefById={rivalryHrefById}
       />
     </div>
   )
