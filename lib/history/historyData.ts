@@ -120,8 +120,7 @@ export async function loadHistoryBase(): Promise<HistoryBase | null> {
     supabase.from('league_team_seasons').select('*').limit(MAX_ROWS),
     supabase
       .from('teams')
-      .select('id, season_year, name, owner_name, espn_owner_id, espn_logo_url')
-      .not('espn_team_id', 'is', null)
+      .select('id, season_year, name, owner_name, espn_owner_id, espn_team_id, espn_logo_url')
       .limit(MAX_ROWS),
     supabase
       .from('matchups')
@@ -163,7 +162,8 @@ export async function loadHistoryBase(): Promise<HistoryBase | null> {
   const inProgressTeamSeasons = allTeamSeasons.filter((row) => row.season_complete === false)
 
   const teamsById: Record<string, TeamInfo> = {}
-  for (const team of teamsResult.data ?? []) {
+  // Teams not linked to ESPN have no owner id and no games.
+  for (const team of (teamsResult.data ?? []).filter((t) => t.espn_team_id !== null)) {
     teamsById[team.id] = {
       id: team.id,
       season_year: team.season_year,
@@ -223,20 +223,38 @@ export async function loadHistoryBase(): Promise<HistoryBase | null> {
     results[season] = { season, bracket: inferBracket(rows), loser: findLoser(season) }
   }
 
-  // With no teams yet for the current season, nobody can be told apart, so nobody is hidden.
-  const currentOwnerIds = new Set(
-    Object.values(teamsById)
-      .filter((team) => team.season_year === siteMetadata.currentSeason)
-      .map((team) => team.owner_id)
+  // Until this season's teams are linked to ESPN, former owners can't be told apart from ones not
+  // linked yet, so nobody is hidden. Linked means every team, or as many as played the last
+  // completed season (2025 has leftover rows that will never be linked).
+  const currentRows = (teamsResult.data ?? []).filter(
+    (team) => team.season_year === siteMetadata.currentSeason
   )
-  const formerOwnerIds =
-    currentOwnerIds.size === 0
-      ? []
-      : [...new Set(teamSeasons.map((row) => row.owner_id))].filter(
-          (id) => !currentOwnerIds.has(id)
-        )
+  const linkedRows = currentRows.filter((team) => team.espn_team_id !== null)
+  const lastSeasonSize = teamSeasons.filter((row) => row.season_year === seasons[0]).length
+  const allLinked =
+    linkedRows.length > 0 &&
+    (linkedRows.length === currentRows.length || linkedRows.length >= lastSeasonSize)
+  const currentOwnerIds = new Set(linkedRows.map((team) => team.espn_owner_id as string))
+  const formerOwnerIds = allLinked
+    ? [...new Set(teamSeasons.map((row) => row.owner_id))].filter((id) => !currentOwnerIds.has(id))
+    : []
 
   return { seasons, teamSeasons, inProgressTeamSeasons, teamsById, results, formerOwnerIds }
+}
+
+// The owner's name on their newest team. An owner's name can change between seasons, and their
+// page address comes from it, so it can't depend on which season's row happens to be read first.
+export function latestOwnerName(
+  teamsById: Record<string, TeamInfo>,
+  ownerId: string
+): string | undefined {
+  let newest: TeamInfo | undefined
+  for (const team of Object.values(teamsById)) {
+    if (team.owner_id === ownerId && (!newest || team.season_year > newest.season_year)) {
+      newest = team
+    }
+  }
+  return newest?.owner_name
 }
 
 // All-time rows per owner, from the team-season rows plus the inferred brackets. Computed here
@@ -246,10 +264,11 @@ export function summarizeOwners(base: HistoryBase): OwnerSummary[] {
   const byOwner = new Map<string, OwnerSummary>()
   for (const row of base.teamSeasons) {
     const existing = byOwner.get(row.owner_id)
+    const name = latestOwnerName(base.teamsById, row.owner_id) ?? row.owner_name
     const summary: OwnerSummary = existing ?? {
       ownerId: row.owner_id,
-      slug: ownerSlug(row.owner_name),
-      name: row.owner_name,
+      slug: ownerSlug(name),
+      name,
       seasons: 0,
       wins: 0,
       losses: 0,
