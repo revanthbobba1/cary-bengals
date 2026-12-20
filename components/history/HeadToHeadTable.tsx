@@ -20,8 +20,8 @@ export default function HeadToHeadTable({
       <h2 className="pb-3 text-xl font-bold text-ink dark:text-gray-100">Head-to-head</h2>
       <p className="pb-3 text-sm text-gray-500">
         Each row shows the owner&apos;s record against the owner in each column. Playoff and
-        consolation games are included. Owners no longer in the league aren&apos;t shown. Select a
-        record to open the rivalry.
+        consolation games are included, as are this season&apos;s finished games. Owners no longer
+        in the league aren&apos;t shown. Select a record to open the rivalry.
       </p>
       <div className="overflow-x-auto">
         <table className="text-center text-xs">

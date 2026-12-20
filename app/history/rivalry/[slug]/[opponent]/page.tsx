@@ -64,7 +64,7 @@ export default async function Page({ params }: { params: Params }) {
           {name} vs {oppName}
         </h1>
         <p className="text-gray-600 dark:text-gray-400">
-          Every meeting in completed seasons.{' '}
+          Every finished meeting.{' '}
           <Link href={rivalryHref(opponent.slug, owner.slug)} className="hover:underline">
             View from {oppName}&apos;s side
           </Link>

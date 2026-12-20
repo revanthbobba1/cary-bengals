@@ -40,7 +40,7 @@ export default async function Page({
     <div className="container pb-12">
       <PageHeader
         title="League History"
-        subtitle="Past champions, standings and records for the league. A season appears once it has finished."
+        subtitle="Past champions, standings and records for the league. Titles are added once a season finishes."
       />
       <HistoryTabs active={tab} />
       {!base || base.seasons.length === 0 ? (
@@ -114,7 +114,10 @@ async function renderTab(
   }
 
   if (tab === 'transactions') {
-    const stats = await loadTransactionStats(base.seasons, base.formerOwnerIds)
+    const stats = await loadTransactionStats(
+      [...new Set([siteMetadata.currentSeason, ...base.seasons])],
+      base.formerOwnerIds
+    )
     return stats ? (
       <TransactionStatsView stats={stats} />
     ) : (
@@ -122,11 +125,19 @@ async function renderTab(
     )
   }
 
-  const season = base.seasons.includes(requestedSeason) ? requestedSeason : base.seasons[0]
+  // The season in progress is offered too; the latest champion stays the default.
+  const current = base.inProgressTeamSeasons[0]?.season_year
+  const options = current ? [current, ...base.seasons] : base.seasons
+  const season = options.includes(requestedSeason) ? requestedSeason : base.seasons[0]
+  const inProgress = season === current
   return (
     <div className="space-y-6">
-      {base.seasons.length > 1 && <SeasonSelect seasons={base.seasons} season={season} />}
-      <SeasonView base={base} season={season} />
+      {options.length > 1 && <SeasonSelect seasons={options} season={season} />}
+      <SeasonView
+        base={inProgress ? { ...base, teamSeasons: base.inProgressTeamSeasons } : base}
+        season={season}
+        inProgress={inProgress}
+      />
     </div>
   )
 }

@@ -245,8 +245,8 @@ export interface TransactionStats {
   biggestBids: BigBid[]
 }
 
-// `seasons` are the completed seasons, so the bids match the owner-activity table (which the
-// `league_owner_transactions` view limits the same way).
+// `seasons` should match what the owner-activity table counts: the completed seasons plus the one
+// in progress (the `league_owner_transactions` view).
 export async function loadTransactionStats(
   seasons: number[],
   formerOwnerIds: string[]
