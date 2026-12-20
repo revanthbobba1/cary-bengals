@@ -20,8 +20,8 @@ export default function HeadToHeadTable({
       <h2 className="pb-3 text-xl font-bold text-ink dark:text-gray-100">Head-to-head</h2>
       <p className="pb-3 text-sm text-gray-500">
         Each row shows the owner&apos;s record against the owner in each column. Playoff and
-        consolation games are included. Owners no longer in the league aren&apos;t shown. Select a
-        record to open the rivalry.
+        consolation games are included, as are this season&apos;s finished games. Owners no longer
+        in the league aren&apos;t shown. Select a record to open the rivalry.
       </p>
       <div className="overflow-x-auto">
         <table className="text-center text-xs">
@@ -53,16 +53,25 @@ export default function HeadToHeadTable({
                       : record.wins < record.losses
                         ? 'text-red-600 dark:text-red-400'
                         : ''
+                  const text = `${record.wins}-${record.losses}${
+                    record.ties > 0 ? `-${record.ties}` : ''
+                  }`
+                  // An owner in their first season has no rivalry pages yet.
+                  const slug = slugByOwnerId[rowId]
+                  const oppSlug = slugByOwnerId[colId]
                   return (
                     <td key={colId} className={`p-2 tabular-nums ${tone}`}>
-                      <Link
-                        href={rivalryHref(slugByOwnerId[rowId], slugByOwnerId[colId])}
-                        aria-label={`${rowName} vs ${record.opp_owner_name} rivalry`}
-                        className="hover:underline"
-                      >
-                        {record.wins}-{record.losses}
-                        {record.ties > 0 ? `-${record.ties}` : ''}
-                      </Link>
+                      {slug && oppSlug ? (
+                        <Link
+                          href={rivalryHref(slug, oppSlug)}
+                          aria-label={`${rowName} vs ${record.opp_owner_name} rivalry`}
+                          className="hover:underline"
+                        >
+                          {text}
+                        </Link>
+                      ) : (
+                        text
+                      )}
                     </td>
                   )
                 })}

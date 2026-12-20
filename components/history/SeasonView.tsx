@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import TeamLogo from '@/components/TeamLogo'
 import type { HistoryBase, TeamInfo } from '@/lib/history/historyData'
-import { ownerSlug } from '@/lib/history/historyData'
+import { latestOwnerName, ownerSlug } from '@/lib/history/historyData'
 import type { BracketGame } from '@/lib/history/bracket'
 
 function TeamLabel({ team }: { team: TeamInfo | undefined }) {
@@ -47,7 +47,15 @@ function GameRow({
   )
 }
 
-export default function SeasonView({ base, season }: { base: HistoryBase; season: number }) {
+export default function SeasonView({
+  base,
+  season,
+  inProgress = false,
+}: {
+  base: HistoryBase
+  season: number
+  inProgress?: boolean
+}) {
   const rows = base.teamSeasons
     .filter((row) => row.season_year === season)
     .sort((a, b) => a.standings_rank - b.standings_rank)
@@ -71,7 +79,10 @@ export default function SeasonView({ base, season }: { base: HistoryBase; season
               champion.owner_name
             ) : (
               <Link
-                href={`/history/owner/${ownerSlug(champion.owner_name)}`}
+                // Same address the owner pages use, even if their name has changed since.
+                href={`/history/owner/${ownerSlug(
+                  latestOwnerName(base.teamsById, champion.owner_id) ?? champion.owner_name
+                )}`}
                 className="hover:underline"
               >
                 {champion.owner_name}
@@ -84,7 +95,9 @@ export default function SeasonView({ base, season }: { base: HistoryBase; season
         </section>
       ) : (
         <p className="text-gray-600 dark:text-gray-400">
-          The playoff bracket for {season} could not be determined, so only the standings are shown.
+          {inProgress
+            ? `The ${season} season is still being played, so there is no champion yet.`
+            : `The playoff bracket for ${season} could not be determined, so only the standings are shown.`}
         </p>
       )}
 
@@ -106,7 +119,9 @@ export default function SeasonView({ base, season }: { base: HistoryBase; season
       )}
 
       <section>
-        <h2 className="pb-3 text-xl font-bold text-ink dark:text-gray-100">Final standings</h2>
+        <h2 className="pb-3 text-xl font-bold text-ink dark:text-gray-100">
+          {inProgress ? 'Standings so far' : 'Final standings'}
+        </h2>
         <p className="pb-3 text-sm text-gray-500">
           Regular season only. PF and PA are points for and against.
         </p>

@@ -10,18 +10,18 @@ import type { ShameData } from '@/lib/supabase/shame'
 export default function HallOfShame({
   base,
   shame,
-  current,
+  unfinished,
 }: {
   base: HistoryBase
   shame: ShameData | null
-  // The season in progress, once its Loser is settled (base only covers finished seasons).
-  current: { season: number; loserId: string } | null
+  // Unfinished seasons whose Loser is already settled (base only covers finished seasons).
+  unfinished: { season: number; loserId: string }[]
 }) {
   const loserIdFor = (season: number) =>
-    season === current?.season ? current.loserId : base.results[season]?.loser?.loserId
+    unfinished.find((u) => u.season === season)?.loserId ?? base.results[season]?.loser?.loserId
   const seasons = [
     ...new Set([
-      ...(current ? [current.season] : []),
+      ...unfinished.map((u) => u.season),
       ...base.seasons.filter((year) => base.results[year]?.loser),
       ...(shame?.punishments.map((p) => p.season_year) ?? []),
       ...(shame?.media.map((m) => m.season_year) ?? []),

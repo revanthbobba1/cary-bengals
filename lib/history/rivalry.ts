@@ -1,5 +1,5 @@
 // All-time head-to-head between two owners (issue #232). Reads the same `league_games` view as
-// the head-to-head table, so only completed seasons count and the two always agree.
+// the head-to-head table, so the two always agree.
 
 import { createPublicClient } from '@/lib/supabase/public'
 import { normalizeName } from '@/lib/memberAvatar'

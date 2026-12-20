@@ -1,5 +1,8 @@
 // League members. The `slug` is the member's stable ID: articles reference it via
 // `author_slug`, so never rename one. Keep the array in alphabetical slug order.
+// A team's `owner_name` must spell its owner's slug (ignoring case and punctuation). It is usually
+// the first name; for two owners with the same one, give the newer a distinct pair, such as
+// owner_name "Sam K" with slug "samk".
 export type Member = {
   slug: string
   name: string
