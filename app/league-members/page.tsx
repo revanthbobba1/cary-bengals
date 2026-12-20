@@ -5,8 +5,9 @@ import { genPageMetadata } from 'app/seo'
 import { createPublicClient } from '@/lib/supabase/public'
 import siteMetadata from '@/data/siteMetadata'
 import type { RosterPlayer } from '@/lib/types/roster'
-import { normalizeName } from '@/lib/memberAvatar'
+import { normalizeName, teamLogoOrAvatar } from '@/lib/memberAvatar'
 import { loadHistoryBase, summarizeOwners } from '@/lib/history/historyData'
+import { rivalSlugs } from '@/lib/history/rivalry'
 
 export const metadata = genPageMetadata({ title: 'League Members' })
 
@@ -38,7 +39,11 @@ export default async function Page() {
       for (const team of teams ?? []) {
         const owner = normalizeName(team.owner_name)
         if (owner && !teamByOwner.has(owner)) {
-          teamByOwner.set(owner, { id: team.id, name: team.name, logo: team.espn_logo_url })
+          teamByOwner.set(owner, {
+            id: team.id,
+            name: team.name,
+            logo: teamLogoOrAvatar(team.espn_logo_url, team.owner_name),
+          })
         }
       }
 
@@ -72,6 +77,8 @@ export default async function Page() {
     (history ? summarizeOwners(history) : []).map((owner) => [owner.slug, owner])
   )
 
+  const ownerPages = new Set(history ? Object.values(rivalSlugs(history)) : [])
+
   return (
     <>
       <PageHeader title="League Members" subtitle="Meet the owners" />
@@ -87,6 +94,7 @@ export default async function Page() {
                 roster={teamInfo ? rosterByTeamId.get(teamInfo.id) : undefined}
                 titles={trophiesBySlug.get(member.slug)?.titles}
                 runnerUps={trophiesBySlug.get(member.slug)?.runnerUps}
+                hasOwnerPage={ownerPages.has(member.slug)}
               />
             </div>
           )
