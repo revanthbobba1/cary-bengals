@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import TeamLogo from '@/components/TeamLogo'
 import type { HistoryBase, TeamInfo } from '@/lib/history/historyData'
-import { ownerSlug } from '@/lib/history/historyData'
+import { latestOwnerName, ownerSlug } from '@/lib/history/historyData'
 import type { BracketGame } from '@/lib/history/bracket'
 
 function TeamLabel({ team }: { team: TeamInfo | undefined }) {
@@ -79,7 +79,10 @@ export default function SeasonView({
               champion.owner_name
             ) : (
               <Link
-                href={`/history/owner/${ownerSlug(champion.owner_name)}`}
+                // Same address the owner pages use, even if their name has changed since.
+                href={`/history/owner/${ownerSlug(
+                  latestOwnerName(base.teamsById, champion.owner_id) ?? champion.owner_name
+                )}`}
                 className="hover:underline"
               >
                 {champion.owner_name}

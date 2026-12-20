@@ -84,7 +84,7 @@ export default async function Page() {
       <PageHeader title="League Members" subtitle="Meet the owners" />
       <div className="grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
         {members.map((member) => {
-          const teamInfo = teamByOwner.get(normalizeName(member.name.split(' ')[0]))
+          const teamInfo = teamByOwner.get(normalizeName(member.slug))
           return (
             <div key={member.slug} className="flex flex-col items-center">
               <MemberLayout

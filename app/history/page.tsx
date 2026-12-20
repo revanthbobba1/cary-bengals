@@ -90,18 +90,22 @@ async function renderTab(
   }
 
   if (tab === 'shame') {
-    const season = siteMetadata.currentSeason
-    const [shame, currentLoserId] = await Promise.all([
+    // Unfinished seasons: the current one, plus any earlier one never marked complete.
+    const unfinished = [
+      ...new Set([
+        siteMetadata.currentSeason,
+        ...base.inProgressTeamSeasons.map((row) => row.season_year),
+      ]),
+    ].filter((season) => !base.seasons.includes(season))
+    const [shame, ...loserIds] = await Promise.all([
       loadShameData(),
-      base.seasons.includes(season) ? null : loadDecidedLoserId(season),
+      ...unfinished.map(loadDecidedLoserId),
     ])
-    return (
-      <HallOfShame
-        base={base}
-        shame={shame}
-        current={currentLoserId ? { season, loserId: currentLoserId } : null}
-      />
-    )
+    const decided = unfinished.flatMap((season, i) => {
+      const loserId = loserIds[i]
+      return loserId ? [{ season, loserId }] : []
+    })
+    return <HallOfShame base={base} shame={shame} unfinished={decided} />
   }
 
   if (tab === 'report') {
