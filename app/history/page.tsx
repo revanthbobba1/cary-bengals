@@ -6,6 +6,7 @@ import OwnersTable from '@/components/history/OwnersTable'
 import HeadToHeadTable from '@/components/history/HeadToHeadTable'
 import RecordsView from '@/components/history/RecordsView'
 import PageHeader from '@/components/PageHeader'
+import ReportCard from '@/components/history/ReportCard'
 import { rivalSlugs } from '@/lib/history/rivalry'
 import TransactionStatsView from '@/components/history/TransactionStatsView'
 import { loadHistoryBase, summarizeOwners } from '@/lib/history/historyData'
@@ -101,6 +102,10 @@ async function renderTab(
         current={currentLoserId ? { season, loserId: currentLoserId } : null}
       />
     )
+  }
+
+  if (tab === 'report') {
+    return <ReportCard base={base} requested={requestedSeason} />
   }
 
   if (tab === 'records') {

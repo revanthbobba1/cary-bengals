@@ -1,8 +1,10 @@
+import { Suspense } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { genPageMetadata } from 'app/seo'
 import AwardTip from '@/components/AwardTip'
 import TeamLogo from '@/components/TeamLogo'
+import OwnerReportCard from '@/components/history/OwnerReportCard'
 import { formatRecord } from '@/components/history/OwnersTable'
 import { members } from '@/data/members'
 import { loadHistoryBase, summarizeOwners } from '@/lib/history/historyData'
@@ -88,6 +90,11 @@ export default async function Page({ params }: { params: { slug: string } }) {
           </ul>
         )}
       </section>
+
+      {/* Reads every box score, so the rest of the page doesn't wait for it. */}
+      <Suspense fallback={<p className="text-sm text-gray-500">Loading the report card…</p>}>
+        <OwnerReportCard ownerId={owner.ownerId} teamsById={base.teamsById} />
+      </Suspense>
 
       <section>
         <h2 className="pb-3 text-xl font-bold text-ink dark:text-gray-100">Rivalries</h2>
