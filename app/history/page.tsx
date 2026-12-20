@@ -126,7 +126,10 @@ async function renderTab(
   }
 
   // The season in progress is offered too; the latest champion stays the default.
-  const current = base.inProgressTeamSeasons[0]?.season_year
+  // The newest one, if an earlier season was also never completed.
+  const current = base.inProgressTeamSeasons.length
+    ? Math.max(...base.inProgressTeamSeasons.map((row) => row.season_year))
+    : undefined
   const options = current ? [current, ...base.seasons] : base.seasons
   const season = options.includes(requestedSeason) ? requestedSeason : base.seasons[0]
   const inProgress = season === current
