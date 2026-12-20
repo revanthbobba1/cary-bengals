@@ -6,6 +6,7 @@ import OwnersTable from '@/components/history/OwnersTable'
 import HeadToHeadTable from '@/components/history/HeadToHeadTable'
 import RecordsView from '@/components/history/RecordsView'
 import PageHeader from '@/components/PageHeader'
+import { rivalSlugs } from '@/lib/history/rivalry'
 import TransactionStatsView from '@/components/history/TransactionStatsView'
 import { loadHistoryBase, summarizeOwners } from '@/lib/history/historyData'
 import { loadHeadToHead, loadRecords, loadTransactionStats } from '@/lib/history/recordsData'
@@ -73,6 +74,7 @@ async function renderTab(
         />
         {headToHead ? (
           <HeadToHeadTable
+            slugByOwnerId={rivalSlugs(base)}
             headToHead={headToHead.filter(
               (row) =>
                 !base.formerOwnerIds.includes(row.owner_id) &&

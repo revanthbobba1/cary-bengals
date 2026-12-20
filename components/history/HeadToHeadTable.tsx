@@ -1,9 +1,14 @@
 import Link from 'next/link'
-import { ownerSlug } from '@/lib/history/historyData'
 import { rivalryHref } from '@/lib/history/rivalry'
 import type { HeadToHead } from '@/lib/history/recordsData'
 
-export default function HeadToHeadTable({ headToHead }: { headToHead: HeadToHead[] }) {
+export default function HeadToHeadTable({
+  headToHead,
+  slugByOwnerId,
+}: {
+  headToHead: HeadToHead[]
+  slugByOwnerId: Record<string, string>
+}) {
   // Matrix rows/columns are the owners present in the head-to-head view, in name order.
   const owners = [
     ...new Map(headToHead.map((row) => [row.owner_id, row.owner_name])).entries(),
@@ -51,7 +56,7 @@ export default function HeadToHeadTable({ headToHead }: { headToHead: HeadToHead
                   return (
                     <td key={colId} className={`p-2 tabular-nums ${tone}`}>
                       <Link
-                        href={rivalryHref(ownerSlug(rowName), ownerSlug(record.opp_owner_name))}
+                        href={rivalryHref(slugByOwnerId[rowId], slugByOwnerId[colId])}
                         aria-label={`${rowName} vs ${record.opp_owner_name} rivalry`}
                         className="hover:underline"
                       >

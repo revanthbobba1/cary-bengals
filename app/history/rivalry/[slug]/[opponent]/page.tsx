@@ -99,8 +99,12 @@ export default async function Page({ params }: { params: Params }) {
             />
             <Stat
               label="Average score"
-              value={`${(summary.pointsFor / meetings.length).toFixed(1)} – ${(summary.pointsAgainst / meetings.length).toFixed(1)}`}
-              detail={`${meetings.length} meetings, ${postseason.length} in the postseason`}
+              value={
+                summary.singleWeekGames > 0
+                  ? `${(summary.pointsFor / summary.singleWeekGames).toFixed(1)} – ${(summary.pointsAgainst / summary.singleWeekGames).toFixed(1)}`
+                  : '–'
+              }
+              detail={`${meetings.length} ${meetings.length === 1 ? 'meeting' : 'meetings'}, ${postseason.length} in the postseason`}
             />
           </dl>
 
@@ -202,7 +206,9 @@ function Highlight({ label, game }: { label: string; game: Meeting | null }) {
     <Stat
       label={label}
       value={game ? `${game.pf.toFixed(2)} – ${game.pa.toFixed(2)}` : '–'}
-      detail={game ? `${game.season_year}, week ${game.week_number}` : 'No win yet'}
+      detail={
+        game ? `${game.season_year}, week ${game.week_number}` : 'No single-week game to show'
+      }
     />
   )
 }

@@ -3,7 +3,7 @@
 
 import { createPublicClient } from '@/lib/supabase/public'
 import { normalizeName } from '@/lib/memberAvatar'
-import { num, type TeamInfo } from '@/lib/history/historyData'
+import { num, summarizeOwners, type HistoryBase, type TeamInfo } from '@/lib/history/historyData'
 import { SINGLE_WEEK_PLAYOFFS_FROM } from '@/lib/history/recordsData'
 
 export interface Meeting {
@@ -29,6 +29,9 @@ export interface RivalrySummary {
   wins: number
   losses: number
   ties: number
+  // Points and margins cover single-week games only: the two-week playoff rounds of 2019-2020
+  // have totals that aren't comparable.
+  singleWeekGames: number
   pointsFor: number
   pointsAgainst: number
   // The run of identical results ending at the latest meeting; null when that was a tie.
@@ -37,7 +40,6 @@ export interface RivalrySummary {
   longestLossStreak: number
   // The latest meeting that had a winner.
   lastDecided: Meeting | null
-  // Margin lists skip the two-week playoff rounds of 2019-2020, whose totals aren't comparable.
   biggestWin: Meeting | null
   biggestLoss: Meeting | null
   closest: Meeting | null
@@ -50,6 +52,8 @@ export interface RivalryArticle {
   week_number: number
 }
 
+const PAGE_SIZE = 1000
+
 const margin = (game: Meeting) => Math.abs(game.pf - game.pa)
 
 // `meetings` must be in chronological order.
@@ -58,6 +62,7 @@ export function summarizeRivalry(meetings: Meeting[]): RivalrySummary {
     wins: 0,
     losses: 0,
     ties: 0,
+    singleWeekGames: 0,
     pointsFor: 0,
     pointsAgainst: 0,
     currentStreak: null,
@@ -69,8 +74,6 @@ export function summarizeRivalry(meetings: Meeting[]): RivalrySummary {
     closest: null,
   }
   for (const game of meetings) {
-    summary.pointsFor += game.pf
-    summary.pointsAgainst += game.pa
     if (game.result === 'T') {
       summary.ties += 1
       summary.currentStreak = null
@@ -89,6 +92,9 @@ export function summarizeRivalry(meetings: Meeting[]): RivalrySummary {
     }
 
     if (game.is_playoffs && game.season_year < SINGLE_WEEK_PLAYOFFS_FROM) continue
+    summary.singleWeekGames += 1
+    summary.pointsFor += game.pf
+    summary.pointsAgainst += game.pa
     if (!summary.closest || margin(game) < margin(summary.closest)) summary.closest = game
     if (game.result === 'W') {
       if (!summary.biggestWin || margin(game) > margin(summary.biggestWin)) {
@@ -145,15 +151,24 @@ export async function loadRivalryArticles(
   ownerId: string,
   oppOwnerId: string
 ): Promise<RivalryArticle[]> {
-  const { data, error } = await createPublicClient()
-    .from('article_matchups')
-    .select(
-      'away_team_id, home_team_id, away_team_name, home_team_name, articles!inner(slug, title, season_year, week_number, status)'
-    )
-    .eq('articles.status', 'published')
-  if (error) {
-    console.error('Failed to load rivalry articles:', error)
-    return []
+  // Paged: the API silently stops at 1000 rows.
+  const data: unknown[] = []
+  const supabase = createPublicClient()
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const page = await supabase
+      .from('article_matchups')
+      .select(
+        'away_team_id, home_team_id, away_team_name, home_team_name, articles!inner(slug, title, season_year, week_number, status)'
+      )
+      .eq('articles.status', 'published')
+      .order('id')
+      .range(from, from + PAGE_SIZE - 1)
+    if (page.error) {
+      console.error('Failed to load rivalry articles:', page.error)
+      return []
+    }
+    data.push(...page.data)
+    if (page.data.length < PAGE_SIZE) break
   }
 
   const teams = Object.values(teamsById)
@@ -163,7 +178,7 @@ export async function loadRivalryArticles(
       ?.owner_id
 
   const found = new Map<string, RivalryArticle>()
-  for (const row of data as unknown as ArticleRow[]) {
+  for (const row of data as ArticleRow[]) {
     const article = row.articles
     if (!article) continue
     const away = ownerOf(row.away_team_id, row.away_team_name, article.season_year)
@@ -174,6 +189,16 @@ export async function loadRivalryArticles(
   }
   return [...found.values()].sort(
     (a, b) => b.season_year - a.season_year || b.week_number - a.week_number
+  )
+}
+
+// The owners who have a rivalry page (still in the league, with a completed season), as owner id
+// -> slug. Links must come from here: a team's own owner_name can differ between seasons.
+export function rivalSlugs(base: HistoryBase): Record<string, string> {
+  return Object.fromEntries(
+    summarizeOwners(base)
+      .filter((o) => !base.formerOwnerIds.includes(o.ownerId))
+      .map((o) => [o.ownerId, o.slug])
   )
 }
 
