@@ -4,6 +4,7 @@ export const HISTORY_TABS = [
   { key: 'seasons', label: 'Seasons' },
   { key: 'owners', label: 'All-time' },
   { key: 'records', label: 'Records' },
+  { key: 'report', label: 'Report card' },
   { key: 'transactions', label: 'Transactions' },
   { key: 'shame', label: 'Hall of Shame' },
 ] as const

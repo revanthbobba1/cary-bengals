@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { genPageMetadata } from 'app/seo'
 import AwardTip from '@/components/AwardTip'
 import TeamLogo from '@/components/TeamLogo'
+import OwnerReportCard from '@/components/history/OwnerReportCard'
 import { formatRecord } from '@/components/history/OwnersTable'
 import { members } from '@/data/members'
 import { loadHistoryBase, summarizeOwners } from '@/lib/history/historyData'
@@ -88,6 +89,8 @@ export default async function Page({ params }: { params: { slug: string } }) {
           </ul>
         )}
       </section>
+
+      <OwnerReportCard ownerId={owner.ownerId} teamsById={base.teamsById} />
 
       <section>
         <h2 className="pb-3 text-xl font-bold text-ink dark:text-gray-100">Rivalries</h2>
