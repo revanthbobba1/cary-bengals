@@ -11,9 +11,17 @@ import { loadHistoryBase, summarizeOwners } from '@/lib/history/historyData'
 import { loadOwnerAwardCounts } from '@/lib/awards/ownerAwards'
 import { AWARD_META } from '@/lib/awards/weeklyAwards'
 import { rivalryHref } from '@/lib/history/rivalry'
+import { ogImagePath } from '@/lib/og/card'
 
-export const metadata = genPageMetadata({ title: 'League History' })
 export const dynamic = 'force-dynamic'
+
+export function generateMetadata({ params }: { params: { slug: string } }) {
+  const name = members.find((m) => m.slug === params.slug)?.name ?? params.slug
+  return genPageMetadata({
+    title: `${name} · League History`,
+    image: ogImagePath('owner', params.slug),
+  })
+}
 
 export default async function Page({ params }: { params: { slug: string } }) {
   const base = await loadHistoryBase()
