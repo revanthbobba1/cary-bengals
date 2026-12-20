@@ -17,7 +17,7 @@ export async function GET(_request: Request, { params }: { params: { slug: strin
       // One line each: a wrapped name would push the last rows into the footer.
       const name = {
         display: 'block',
-        width: 440,
+        width: 411,
         whiteSpace: 'nowrap',
         overflow: 'hidden',
         textOverflow: 'ellipsis',
@@ -25,8 +25,18 @@ export async function GET(_request: Request, { params }: { params: { slug: strin
       return (
         <div key={matchup.id} style={{ display: 'flex', fontSize: 28, marginBottom: 6 }}>
           <div style={name}>{matchup.away_team_name}</div>
-          <div style={{ display: 'flex', width: 192, justifyContent: 'center', color: '#f97316' }}>
-            {scored ? `${matchup.away_score} – ${matchup.home_score}` : 'vs'}
+          <div
+            style={{
+              display: 'flex',
+              width: 250,
+              justifyContent: 'center',
+              whiteSpace: 'nowrap',
+              color: '#f97316',
+            }}
+          >
+            {scored
+              ? `${Number(matchup.away_score).toFixed(2)} – ${Number(matchup.home_score).toFixed(2)}`
+              : 'vs'}
           </div>
           <div style={name}>{matchup.home_team_name}</div>
         </div>

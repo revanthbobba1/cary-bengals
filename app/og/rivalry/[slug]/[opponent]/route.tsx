@@ -2,7 +2,7 @@ import { formatRecord } from '@/components/history/OwnersTable'
 import { members } from '@/data/members'
 import { loadHistoryBase, summarizeOwners } from '@/lib/history/historyData'
 import { loadMeetings, rivalSlugs, summarizeRivalry } from '@/lib/history/rivalry'
-import { loadLogo, Logo, ogCard } from '@/lib/og/card'
+import { latestLogo, loadLogo, Logo, ogCard } from '@/lib/og/card'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,7 +11,7 @@ export async function GET(
   { params }: { params: { slug: string; opponent: string } }
 ) {
   const base = await loadHistoryBase()
-  if (!base) return new Response('Not found', { status: 404 })
+  if (!base) return new Response('Unavailable', { status: 503 })
   const slugs = rivalSlugs(base)
   const owners = summarizeOwners(base).filter((o) => slugs[o.ownerId])
   const owner = owners.find((o) => o.slug === params.slug)
@@ -23,15 +23,10 @@ export async function GET(
   const { wins, losses, ties } = summarizeRivalry(meetings)
 
   const sides = await Promise.all(
-    [owner, opponent].map(async (side) => {
-      const latest = base.teamSeasons
-        .filter((row) => row.owner_id === side.ownerId)
-        .sort((a, b) => b.season_year - a.season_year)[0]
-      return {
-        name: members.find((m) => m.slug === side.slug)?.name ?? side.name,
-        logo: await loadLogo(base.teamsById[latest.team_id]?.logo ?? null),
-      }
-    })
+    [owner, opponent].map(async (side) => ({
+      name: members.find((m) => m.slug === side.slug)?.name ?? side.name,
+      logo: await loadLogo(latestLogo(base.teamsById, side.ownerId)),
+    }))
   )
 
   return ogCard(
@@ -44,7 +39,9 @@ export async function GET(
       >
         <div style={{ display: 'flex', fontSize: 120 }}>{formatRecord(wins, losses, ties)}</div>
         <div style={{ display: 'flex', fontSize: 28, color: '#9ca3af' }}>
-          {meetings.length} meetings
+          {meetings.length === 0
+            ? "Haven't met yet"
+            : `${meetings.length} ${meetings.length === 1 ? 'meeting' : 'meetings'}`}
         </div>
       </div>
       <Logo src={sides[1].logo} size={180} />
