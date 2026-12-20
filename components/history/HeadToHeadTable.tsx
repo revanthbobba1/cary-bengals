@@ -53,16 +53,25 @@ export default function HeadToHeadTable({
                       : record.wins < record.losses
                         ? 'text-red-600 dark:text-red-400'
                         : ''
+                  const text = `${record.wins}-${record.losses}${
+                    record.ties > 0 ? `-${record.ties}` : ''
+                  }`
+                  // An owner in their first season has no rivalry pages yet.
+                  const slug = slugByOwnerId[rowId]
+                  const oppSlug = slugByOwnerId[colId]
                   return (
                     <td key={colId} className={`p-2 tabular-nums ${tone}`}>
-                      <Link
-                        href={rivalryHref(slugByOwnerId[rowId], slugByOwnerId[colId])}
-                        aria-label={`${rowName} vs ${record.opp_owner_name} rivalry`}
-                        className="hover:underline"
-                      >
-                        {record.wins}-{record.losses}
-                        {record.ties > 0 ? `-${record.ties}` : ''}
-                      </Link>
+                      {slug && oppSlug ? (
+                        <Link
+                          href={rivalryHref(slug, oppSlug)}
+                          aria-label={`${rowName} vs ${record.opp_owner_name} rivalry`}
+                          className="hover:underline"
+                        >
+                          {text}
+                        </Link>
+                      ) : (
+                        text
+                      )}
                     </td>
                   )
                 })}
