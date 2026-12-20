@@ -6,16 +6,18 @@ export const formatEfficiency = (actual: number, best: number) =>
   best > 0 ? `${(efficiency(actual, best) * 100).toFixed(1)}%` : '–'
 
 export function Luck({ value }: { value: number }) {
+  // Round first so a float remainder can't show as "-0.0"; `|| 0` also turns -0 into 0.
+  const rounded = Math.round(value * 10) / 10 || 0
   const tone =
-    value >= 0.05
+    rounded > 0
       ? 'text-green-600 dark:text-green-400'
-      : value <= -0.05
+      : rounded < 0
         ? 'text-red-600 dark:text-red-400'
         : ''
   return (
     <span className={tone}>
-      {value > 0 ? '+' : ''}
-      {value.toFixed(1)}
+      {rounded > 0 ? '+' : ''}
+      {rounded.toFixed(1)}
     </span>
   )
 }
@@ -75,7 +77,8 @@ export default function ReportCardTable({ rows, heading }: { rows: ReportRow[]; 
         Includes this season&apos;s finished games. Efficiency is starters&apos; points as a share
         of the best lineup that could have been started. Expected wins is the record a team would
         have had playing everyone every week; luck is actual wins minus that. Records and luck are
-        regular season only. The 2019 and 2020 playoff rounds have no box scores.
+        regular season only. The 2019 and 2020 playoff rounds have no box scores. Owners no longer
+        in the league, or yet to finish a season, aren&apos;t shown.
       </p>
     </div>
   )

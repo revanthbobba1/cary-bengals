@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { genPageMetadata } from 'app/seo'
@@ -90,7 +91,10 @@ export default async function Page({ params }: { params: { slug: string } }) {
         )}
       </section>
 
-      <OwnerReportCard ownerId={owner.ownerId} teamsById={base.teamsById} />
+      {/* Reads every box score, so the rest of the page doesn't wait for it. */}
+      <Suspense fallback={<p className="text-sm text-gray-500">Loading the report card…</p>}>
+        <OwnerReportCard ownerId={owner.ownerId} teamsById={base.teamsById} />
+      </Suspense>
 
       <section>
         <h2 className="pb-3 text-xl font-bold text-ink dark:text-gray-100">Rivalries</h2>

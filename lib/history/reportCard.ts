@@ -172,14 +172,15 @@ export function buildTeamWeeks(
   )
 }
 
-async function loadAll<T>(table: string, columns: string): Promise<T[]> {
+// `orderBy` must be unique and survive a resync (box-score rows are deleted and reinserted with
+// new ids), or rows can move between pages while they are being read.
+async function loadAll<T>(table: string, columns: string, orderBy: string[]): Promise<T[]> {
   const supabase = createPublicClient()
-  const page = (from: number) =>
-    supabase
-      .from(table)
-      .select(columns, { count: 'exact' })
-      .order('id')
-      .range(from, from + PAGE_SIZE - 1)
+  const page = (from: number) => {
+    let query = supabase.from(table).select(columns, { count: 'exact' })
+    for (const column of orderBy) query = query.order(column)
+    return query.range(from, from + PAGE_SIZE - 1)
+  }
 
   const first = await page(0)
   if (first.error) throw first.error
@@ -203,11 +204,13 @@ export async function loadTeamWeeks(
       weeks: Promise.all([
         loadAll<MatchupRow>(
           'matchups',
-          'id, season_year, week_number, is_playoffs, is_bye, home_team_id, away_team_id, home_score, away_score, winner'
+          'id, season_year, week_number, is_playoffs, is_bye, home_team_id, away_team_id, home_score, away_score, winner',
+          ['id']
         ),
         loadAll<PlayerRow>(
           'matchup_player_scores',
-          'matchup_id, team_side, position, lineup_slot, is_starter, points'
+          'matchup_id, team_side, position, lineup_slot, is_starter, points',
+          ['matchup_id', 'team_side', 'sort_order']
         ),
       ]).then(([matchups, players]) => buildTeamWeeks(matchups, players, teamsById)),
     }
