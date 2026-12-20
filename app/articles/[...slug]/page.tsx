@@ -8,6 +8,7 @@ import ArticleView from '@/components/articles/ArticleView'
 import { getArticleBySlug, getPublishedArticles, getSiblingArticle } from '@/lib/supabase/articles'
 import { getPollTopFive } from '@/lib/supabase/polls'
 import { focusRingClasses } from '@/lib/focusRing'
+import { OG_SIZE, ogImagePath } from '@/lib/og/card'
 import siteMetadata from '@/data/siteMetadata'
 
 // Rendered on every request so a publish or unpublish shows up immediately -- prerendering and
@@ -33,7 +34,7 @@ export async function generateMetadata({
   const publishedAt = article.published_at
     ? new Date(article.published_at).toISOString()
     : undefined
-  const image = { url: siteMetadata.socialBanner }
+  const image = { url: ogImagePath('article', ...slug.split('/')), ...OG_SIZE }
 
   return {
     title: article.title,

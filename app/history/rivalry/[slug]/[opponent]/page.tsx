@@ -12,6 +12,7 @@ import {
   summarizeRivalry,
   type Meeting,
 } from '@/lib/history/rivalry'
+import { ogImagePath } from '@/lib/og/card'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,7 +26,10 @@ const displayName = (slug: string, fallback: string) =>
 
 export function generateMetadata({ params }: { params: Params }) {
   const name = (slug: string) => displayName(slug, slug)
-  return genPageMetadata({ title: `${name(params.slug)} vs ${name(params.opponent)}` })
+  return genPageMetadata({
+    title: `${name(params.slug)} vs ${name(params.opponent)}`,
+    image: ogImagePath('rivalry', params.slug, params.opponent),
+  })
 }
 
 export default async function Page({ params }: { params: Params }) {
