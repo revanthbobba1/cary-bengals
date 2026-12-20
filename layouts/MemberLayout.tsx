@@ -17,6 +17,8 @@ interface Props {
   // Seasons won / lost in the final, from the league history; omitted when unknown.
   titles?: number[]
   runnerUps?: number[]
+  // False for someone with no completed season, who has no page under /history/owner yet.
+  hasOwnerPage?: boolean
 }
 
 export default function MemberLayout({
@@ -26,39 +28,59 @@ export default function MemberLayout({
   roster,
   titles = [],
   runnerUps = [],
+  hasOwnerPage = false,
 }: Props) {
   const { name, avatar, email, twitter, linkedin, github } = content
+  const profileHref = `/history/owner/${content.slug}`
+  const linkToProfile = (children: React.ReactNode, duplicate = false) =>
+    hasOwnerPage ? (
+      <Link
+        href={profileHref}
+        className="hover:opacity-80"
+        tabIndex={duplicate ? -1 : undefined}
+        aria-hidden={duplicate || undefined}
+      >
+        {children}
+      </Link>
+    ) : (
+      children
+    )
 
   return (
     <div className="flex h-full w-full min-h-[420px] flex-col items-center rounded-card border border-gray-200 bg-white p-8 shadow-card dark:border-gray-800 dark:bg-gray-900 dark:shadow-card-dark">
-      {avatar && (
-        <Image
-          src={avatar}
-          alt={name}
-          width={208}
-          height={208}
-          className="h-52 w-52 rounded-full object-cover"
-          {...getBlurProps(avatar)}
-        />
-      )}
+      {avatar &&
+        linkToProfile(
+          <Image
+            src={avatar}
+            alt={name}
+            width={208}
+            height={208}
+            className="h-52 w-52 rounded-full object-cover"
+            {...getBlurProps(avatar)}
+          />,
+          // The name below is the same link, so keyboard and screen reader users get it once.
+          true
+        )}
       <h3 className="pb-1.5 pt-5 text-center text-2xl font-bold tracking-tight text-ink dark:text-gray-100">
-        {name}
+        {linkToProfile(name)}
       </h3>
       <div className="flex items-center justify-center gap-1.5 text-center text-base text-gray-500 dark:text-gray-400">
         <TeamLogo src={teamLogo ?? null} />
         {team ?? `Team ${name.split(' ')[0]}`}
       </div>
       {(titles.length > 0 || runnerUps.length > 0) && (
-        <Link
-          href={`/history/owner/${content.slug}`}
-          className="pt-2 text-center text-sm text-gray-600 hover:underline dark:text-gray-400"
-        >
+        <p className="pt-2 text-center text-sm text-gray-600 dark:text-gray-400">
           {[
             titles.length > 0 && `🏆 ${titles.join(', ')}`,
             runnerUps.length > 0 && `🥈 ${runnerUps.join(', ')}`,
           ]
             .filter(Boolean)
             .join(' · ')}
+        </p>
+      )}
+      {hasOwnerPage && (
+        <Link href={profileHref} className="pt-2 text-sm text-primary-500 hover:underline">
+          Full profile →
         </Link>
       )}
       {roster && roster.length > 0 && (
