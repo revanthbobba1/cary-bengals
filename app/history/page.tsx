@@ -15,6 +15,7 @@ import HallOfShame from '@/components/history/HallOfShame'
 import { loadShameData } from '@/lib/supabase/shame'
 import { loadDecidedLoserId } from '@/lib/playoffs/currentLoser'
 import siteMetadata from '@/data/siteMetadata'
+import { loadWrapped } from '@/lib/season/wrappedData'
 
 export const metadata = genPageMetadata({ title: 'League History' })
 
@@ -137,6 +138,8 @@ async function renderTab(
   const options = current ? [current, ...base.seasons] : base.seasons
   const season = options.includes(requestedSeason) ? requestedSeason : base.seasons[0]
   const inProgress = season === current
+  // Null until the final is decided, so the season in progress only gets it after the title game.
+  const wrapped = await loadWrapped(base, season)
   return (
     <div className="space-y-6">
       {options.length > 1 && <SeasonSelect seasons={options} season={season} />}
@@ -144,6 +147,7 @@ async function renderTab(
         base={inProgress ? { ...base, teamSeasons: base.inProgressTeamSeasons } : base}
         season={season}
         inProgress={inProgress}
+        wrapped={wrapped}
       />
     </div>
   )

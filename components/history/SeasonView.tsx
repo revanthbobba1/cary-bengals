@@ -3,6 +3,8 @@ import TeamLogo from '@/components/TeamLogo'
 import type { HistoryBase, TeamInfo } from '@/lib/history/historyData'
 import { latestOwnerName, ownerSlug } from '@/lib/history/historyData'
 import type { BracketGame } from '@/lib/history/bracket'
+import type { Wrapped } from '@/lib/season/wrapped'
+import SeasonWrapped from '@/components/history/SeasonWrapped'
 
 function TeamLabel({ team }: { team: TeamInfo | undefined }) {
   if (!team) return <span>Unknown team</span>
@@ -51,10 +53,13 @@ export default function SeasonView({
   base,
   season,
   inProgress = false,
+  wrapped = null,
 }: {
   base: HistoryBase
   season: number
   inProgress?: boolean
+  // Only set once the season's final is decided.
+  wrapped?: Wrapped | null
 }) {
   const rows = base.teamSeasons
     .filter((row) => row.season_year === season)
@@ -68,6 +73,8 @@ export default function SeasonView({
 
   return (
     <div className="space-y-10">
+      {wrapped && <SeasonWrapped wrapped={wrapped} teams={base.teamsById} />}
+
       {bracket && champion && runnerUp ? (
         <section className="rounded-lg border border-primary-500/40 bg-primary-500/5 p-5">
           <p className="text-sm uppercase tracking-wide text-gray-500">{season} champion</p>
@@ -93,7 +100,7 @@ export default function SeasonView({
             Runner-up: {runnerUp.name} ({runnerUp.owner_name})
           </p>
         </section>
-      ) : (
+      ) : wrapped ? null : (
         <p className="text-gray-600 dark:text-gray-400">
           {inProgress
             ? `The ${season} season is still being played, so there is no champion yet.`
