@@ -16,12 +16,19 @@ import CommissionerSectionNav, {
   commissionerSections,
   type CommissionerSection,
 } from '@/components/CommissionerSectionNav'
+import AwardsBallotManager from '@/components/AwardsBallotManager'
 import type { SubmissionStatus } from '@/lib/types/poll'
+import type {
+  SeasonAwardBallot,
+  SeasonAwardCategory,
+  SeasonAwardResult,
+  SeasonAwardVoterStatus,
+} from '@/lib/types/awards'
 
 export default async function CommissionerToolsPage({
   searchParams,
 }: {
-  searchParams: { section?: string; week?: string }
+  searchParams: { section?: string; week?: string; season?: string }
 }) {
   const supabase = createClient()
 
@@ -95,6 +102,58 @@ export default async function CommissionerToolsPage({
             .order('created_at'),
         ])
       : null
+
+  // Awards ballot: every season's ballot and categories are small, so load them all; the voter
+  // status and winners are fetched for the selected season only.
+  const awardSeasons = Array.from(
+    { length: siteMetadata.currentSeason - FIRST_BACKFILLED_SEASON + 1 },
+    (_, i) => siteMetadata.currentSeason - i
+  )
+  const awardSeason = awardSeasons.includes(Number(searchParams.season))
+    ? Number(searchParams.season)
+    : siteMetadata.currentSeason
+  let awards: {
+    ballots: SeasonAwardBallot[]
+    categories: SeasonAwardCategory[]
+    voterStatus: SeasonAwardVoterStatus[] | null
+    results: SeasonAwardResult[]
+    teamNames: Record<string, string>
+    failed: boolean
+  } | null = null
+  if (section === 'awards') {
+    const [ballotsRes, categoriesRes, teamsRes] = await Promise.all([
+      supabase.from('season_award_ballots').select('*'),
+      supabase.from('season_award_categories').select('*'),
+      supabase.from('teams').select('id, name').eq('season_year', awardSeason),
+    ])
+    const ballots = (ballotsRes.data ?? []) as SeasonAwardBallot[]
+    const categories = (categoriesRes.data ?? []) as SeasonAwardCategory[]
+    const ballot = ballots.find((b) => b.season_year === awardSeason)
+    let voterStatus: SeasonAwardVoterStatus[] | null = null
+    let results: SeasonAwardResult[] = []
+    if (ballot) {
+      const [statusRes, resultsRes] = await Promise.all([
+        supabase.rpc('get_season_award_voter_status', { p_ballot_id: ballot.id }),
+        supabase
+          .from('season_award_results')
+          .select('category_id, team_id, vote_count')
+          .in(
+            'category_id',
+            categories.filter((c) => c.ballot_id === ballot.id).map((c) => c.id)
+          ),
+      ])
+      voterStatus = statusRes.error ? null : (statusRes.data as SeasonAwardVoterStatus[])
+      results = (resultsRes.data ?? []) as SeasonAwardResult[]
+    }
+    awards = {
+      ballots,
+      categories,
+      voterStatus,
+      results,
+      teamNames: Object.fromEntries((teamsRes.data ?? []).map((t) => [t.id, t.name])),
+      failed: Boolean(ballotsRes.error || categoriesRes.error),
+    }
+  }
 
   // League-wide "who has/hasn't submitted" for the selected week. The RPC enforces the commissioner
   // check server-side; the team count lets a stale ballot (roster grew since submission, see
@@ -191,6 +250,24 @@ export default async function CommissionerToolsPage({
         {section === 'press' && (
           <PressConferenceManager existingConferences={pressConferences || []} />
         )}
+
+        {awards &&
+          (awards.failed ? (
+            <p className="text-sm text-red-600 dark:text-red-400">
+              Couldn&apos;t load the awards ballot. Check that migration 061 has been applied.
+            </p>
+          ) : (
+            <AwardsBallotManager
+              seasons={awardSeasons}
+              ballots={awards.ballots}
+              categories={awards.categories}
+              statusSeason={awardSeason}
+              voterStatus={awards.voterStatus}
+              results={awards.results}
+              teamNames={awards.teamNames}
+              now={now}
+            />
+          ))}
 
         {shame &&
           (shame[0].error || shame[1].error ? (
