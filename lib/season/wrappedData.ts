@@ -42,15 +42,29 @@ export async function loadWrapped(base: HistoryBase, season: number): Promise<Wr
   const transactions = (transactionsResult.data ?? []).flatMap((row): WrappedTransaction[] => {
     const teamId = teamIdByEspn.get(row.espn_team_id)
     if (!teamId) return []
-    const added = (row.items as { action: string; player_name: string }[]).find(
-      (item) => item.action === 'ADD'
-    )
+    const items = (Array.isArray(row.items) ? row.items : []) as {
+      action: string
+      player_name: string
+      from_espn_team_id?: number | null
+      to_espn_team_id?: number | null
+    }[]
+    const added = items.find((item) => item.action === 'ADD')
+    const tradeTeamIds =
+      row.kind === 'TRADE'
+        ? items
+            .flatMap((item) => [item.from_espn_team_id, item.to_espn_team_id])
+            .flatMap((espnId) => {
+              const id = espnId ? teamIdByEspn.get(espnId) : undefined
+              return id ? [id] : []
+            })
+        : []
     return [
       {
         teamId,
         kind: row.kind,
         bid: num(row.bid_amount),
         playerName: added?.player_name ?? null,
+        tradeTeamIds,
       },
     ]
   })

@@ -26,6 +26,8 @@ export interface WrappedTransaction {
   kind: 'WAIVER' | 'FREEAGENT' | 'TRADE'
   bid: number
   playerName: string | null
+  // Every team a trade involves. A trade is stored once, under one team, with both sides in its items.
+  tradeTeamIds: string[]
 }
 
 export interface WrappedGame {
@@ -219,7 +221,10 @@ export function buildWrapped(
 
   const tradeCounts = new Map<string, number>()
   for (const t of transactions) {
-    if (t.kind === 'TRADE') tradeCounts.set(t.teamId, (tradeCounts.get(t.teamId) ?? 0) + 1)
+    if (t.kind !== 'TRADE') continue
+    for (const id of new Set([t.teamId, ...t.tradeTeamIds])) {
+      tradeCounts.set(id, (tradeCounts.get(id) ?? 0) + 1)
+    }
   }
   const mostTradeCount = Math.max(0, ...tradeCounts.values())
   const mostTrades =

@@ -74,7 +74,9 @@ export default function SeasonWrapped({
     tiles.push({
       label: 'Luckiest',
       teams: [wrapped.luckiest.teamId],
-      detail: `${wrapped.luckiest.luck.toFixed(1)} more wins than their scores earned`,
+      detail: `${Math.abs(wrapped.luckiest.luck).toFixed(1)} ${
+        wrapped.luckiest.luck < 0 ? 'fewer' : 'more'
+      } wins than their scores earned`,
     })
   }
   if (wrapped.unluckiest) {

@@ -47,7 +47,7 @@ function cardsFor(recap: Recap, oppName: (id: string) => string): Card[] {
           big: oppName(recap.nemesis.oppId),
           note: `Beat you ${recap.nemesis.losses} ${recap.nemesis.losses === 1 ? 'time' : 'times'} this season`,
         }
-      : { title: 'Nemesis', big: 'None', note: 'Nobody beat you more than once' }
+      : { title: 'Nemesis', big: 'None', note: 'Nobody beat you' }
   )
   if (recap.luck !== null) {
     cards.push({
@@ -91,7 +91,7 @@ export default function OwnerRecap({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-lg font-semibold text-ink dark:text-gray-100">Your {season} recap</h3>
+        <h3 className="text-lg font-semibold text-ink dark:text-gray-100">{season} owner recap</h3>
         <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
           Owner
           <select
