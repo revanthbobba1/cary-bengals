@@ -139,14 +139,14 @@ You asked for a write-up others can read about how the clinch/elimination featur
 
 ## 5. Status
 
-| Workstream            | Status      | PR  |
-| --------------------- | ----------- | --- |
-| 3.1 Awards ballot     | not started |     |
-| 3.2 Season wrapped    | not started |     |
-| 3.3 Share cards       | not started |     |
-| 3.4 Offseason mode    | not started |     |
-| 3.5 Trophy case touch | not started |     |
-| 3.6 Odds explainer    | not started |     |
+| Workstream            | Status                                                 | PR  |
+| --------------------- | ------------------------------------------------------ | --- |
+| 3.1 Awards ballot     | migration 061 written, awaiting review/apply; UI gated |     |
+| 3.2 Season wrapped    | not started                                            |     |
+| 3.3 Share cards       | not started                                            |     |
+| 3.4 Offseason mode    | not started                                            |     |
+| 3.5 Trophy case touch | not started                                            |     |
+| 3.6 Odds explainer    | not started                                            |     |
 
 ## 6. Per-workstream checklist
 
