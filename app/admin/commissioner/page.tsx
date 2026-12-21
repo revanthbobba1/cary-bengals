@@ -258,6 +258,7 @@ export default async function CommissionerToolsPage({
             </p>
           ) : (
             <AwardsBallotManager
+              key={awardSeason}
               seasons={awardSeasons}
               ballots={awards.ballots}
               categories={awards.categories}

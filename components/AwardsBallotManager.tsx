@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { useToast } from '@/lib/hooks/useToast'
@@ -65,6 +65,8 @@ export default function AwardsBallotManager({
   const supabase = createClient()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
 
   const season = statusSeason
   const ballot = ballots.find((b) => b.season_year === season)
@@ -123,11 +125,18 @@ export default function AwardsBallotManager({
         .select('id')
         .single()
       if (error) throw error
-      const names = [...DEFAULT_AWARD_CATEGORIES, ...(customName.trim() ? [customName.trim()] : [])]
+      // A custom name that repeats a default (any case) would break UNIQUE(ballot_id, name).
+      const custom = customName.trim()
+      const names: string[] = [...DEFAULT_AWARD_CATEGORIES]
+      if (custom && !names.some((n) => n.toLowerCase() === custom.toLowerCase())) names.push(custom)
       const { error: catError } = await supabase
         .from('season_award_categories')
         .insert(names.map((name, i) => ({ ballot_id: data.id, name, sort_order: i })))
-      if (catError) throw catError
+      if (catError) {
+        // Don't leave a ballot with no categories behind (the form would disappear).
+        await supabase.from('season_award_ballots').delete().eq('id', data.id)
+        throw catError
+      }
       setCustomName('')
     }, `${season} ballot opened.`)
   }
@@ -189,7 +198,7 @@ export default function AwardsBallotManager({
       const { error } = await supabase.from('season_award_categories').insert({
         ballot_id: ballot.id,
         name,
-        sort_order: ballotCategories.length,
+        sort_order: Math.max(-1, ...ballotCategories.map((c) => c.sort_order)) + 1,
       })
       if (error) throw error
       setNewCategory('')
@@ -239,6 +248,10 @@ export default function AwardsBallotManager({
   const voted = (voterStatus ?? []).filter(
     (v) => v.category_count > 0 && v.votes_cast >= v.category_count
   ).length
+
+  // The datetime inputs show times in the browser's zone, which the server (UTC) can't know, so
+  // render only after mount rather than hydrate a mismatch. This is an admin page, not SEO.
+  if (!mounted) return null
 
   return (
     <div className="space-y-6">
@@ -395,7 +408,7 @@ export default function AwardsBallotManager({
               {ballotCategories.map((c) => (
                 <li key={c.id} className="flex items-center justify-between gap-4 py-2">
                   <span className="truncate">{c.name}</span>
-                  <span className="flex shrink-0 gap-4">
+                  <span className={`shrink-0 gap-4 ${phase === 'revealed' ? 'hidden' : 'flex'}`}>
                     <button
                       type="button"
                       disabled={busy}
@@ -419,7 +432,15 @@ export default function AwardsBallotManager({
                 <li className="py-2 text-gray-500 dark:text-gray-400">No categories yet.</li>
               )}
             </ul>
-            <form onSubmit={addCategory} className="flex flex-col gap-2 sm:flex-row">
+            {phase === 'revealed' && (
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                Categories are locked once results are revealed, so winners and votes are kept.
+              </p>
+            )}
+            <form
+              onSubmit={addCategory}
+              className={`flex-col gap-2 sm:flex-row ${phase === 'revealed' ? 'hidden' : 'flex'}`}
+            >
               <input
                 type="text"
                 aria-label="New category"
