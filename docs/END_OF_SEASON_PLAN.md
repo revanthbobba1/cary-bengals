@@ -84,6 +84,13 @@ Largest piece and the only one needing a migration, and the final is days away, 
 - Until the final is decided there is no real data, so build against the local fixture path
   (`NEXT_PUBLIC_SUPABASE_URL` containing `your-project-ref`); confirm fixtures include a finished
   final or add one.
+- **As built (for 3.3):** `lib/season/wrapped.ts` (`buildWrapped`, pure) and `wrappedData.ts`
+  (`loadWrapped(base, season)`, returns null until the final is decided) feed
+  `components/history/SeasonWrapped.tsx` and the swipeable `OwnerRecap.tsx`. Fixture mode never
+  reaches `/history` (`loadHistoryBase` returns null), so it was checked on a deploy preview with
+  real data. "Best waiver pickup" became "Biggest waiver bid" (no points-after-pickup data).
+  Playoff games are left out of score highlights before 2021. Per-card share images were left for
+  3.3. Trades are stored once, under one team; `wrappedData.ts` and view `062` credit both sides.
 
 ### 3.3 Share cards
 
@@ -139,14 +146,14 @@ You asked for a write-up others can read about how the clinch/elimination featur
 
 ## 5. Status
 
-| Workstream            | Status                                                       | PR         |
-| --------------------- | ------------------------------------------------------------ | ---------- |
-| 3.1 Awards ballot     | 061 applied, commissioner screen merged, voting UI in review | #270, #271 |
-| 3.2 Season wrapped    | in review (includes #231 owner recap)                        | #273       |
-| 3.3 Share cards       | not started                                                  |            |
-| 3.4 Offseason mode    | not started                                                  |            |
-| 3.5 Trophy case touch | not started                                                  |            |
-| 3.6 Odds explainer    | not started                                                  |            |
+| Workstream            | Status                                                   | PR         |
+| --------------------- | -------------------------------------------------------- | ---------- |
+| 3.1 Awards ballot     | merged, 061 applied; reminder email deferred             | #270-#272  |
+| 3.2 Season wrapped    | completed (includes #231 owner recap; 062 applied, #274) | #273, #275 |
+| 3.3 Share cards       | not started                                              |            |
+| 3.4 Offseason mode    | not started                                              |            |
+| 3.5 Trophy case touch | not started                                              |            |
+| 3.6 Odds explainer    | not started                                              |            |
 
 ## 6. Per-workstream checklist
 
