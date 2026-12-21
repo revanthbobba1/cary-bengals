@@ -13,7 +13,6 @@ export const DEFAULT_AWARD_CATEGORIES: ReadonlyArray<{ name: string; description
   { name: 'Best Waiver Pickup' },
   { name: 'Biggest Heartbreak' },
   { name: 'Biggest Bust', description: 'The pick or acquisition that did the least.' },
-  { name: 'Worst Lineup Decision', description: 'The benched player who went off.' },
   { name: 'Best Team Name' },
   { name: 'Most Unhinged Trade Offer', description: 'Vote for the team that sent it.' },
   { name: 'Most Likely to Have Set Their Lineup Drunk' },
@@ -21,8 +20,6 @@ export const DEFAULT_AWARD_CATEGORIES: ReadonlyArray<{ name: string; description
   { name: 'Luckiest Team' },
   { name: 'Unluckiest Team' },
   { name: 'Best Draft' },
-  { name: 'Game of the Year', description: 'Vote for the team that won it.' },
-  { name: 'Rivalry of the Year', description: 'Vote for either team in the rivalry.' },
 ]
 
 export type BallotPhase = 'upcoming' | 'open' | 'closed' | 'revealed'
