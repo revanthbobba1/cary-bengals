@@ -33,15 +33,25 @@ DECLARE
   v record;
 BEGIN
   SELECT * INTO v FROM public.league_owner_transactions WHERE owner_id = 'verify-062-a';
-  IF v.trades <> 1 THEN RAISE EXCEPTION 'A trades: expected 1, got %', v.trades; END IF;
-  IF v.claims_won <> 1 OR v.faab_spent <> 12 THEN RAISE EXCEPTION 'A waiver figures changed'; END IF;
+  IF v.trades IS DISTINCT FROM 1 THEN
+    RAISE EXCEPTION 'A trades: expected 1, got %', v.trades;
+  END IF;
+  IF v.claims_won IS DISTINCT FROM 1 OR v.faab_spent IS DISTINCT FROM 12 THEN
+    RAISE EXCEPTION 'A waiver figures changed';
+  END IF;
 
   SELECT * INTO v FROM public.league_owner_transactions WHERE owner_id = 'verify-062-b';
-  IF v.trades <> 2 THEN RAISE EXCEPTION 'B trades: expected 2, got %', v.trades; END IF;
-  IF v.free_agent_pickups <> 1 THEN RAISE EXCEPTION 'B free agent count changed'; END IF;
+  IF v.trades IS DISTINCT FROM 2 THEN
+    RAISE EXCEPTION 'B trades: expected 2, got %', v.trades;
+  END IF;
+  IF v.free_agent_pickups IS DISTINCT FROM 1 THEN
+    RAISE EXCEPTION 'B free agent count changed';
+  END IF;
 
   SELECT * INTO v FROM public.league_owner_transactions WHERE owner_id = 'verify-062-c';
-  IF v.trades <> 2 THEN RAISE EXCEPTION 'C trades: expected 2, got %', v.trades; END IF;
+  IF v.trades IS DISTINCT FROM 2 THEN
+    RAISE EXCEPTION 'C trades: expected 2, got %', v.trades;
+  END IF;
 
   RAISE NOTICE 'verify_062: ok';
 END
