@@ -85,7 +85,6 @@ export default function AwardsBallotManager({
   // Null until edited, so the field shows the saved value.
   const [opensDraft, setOpensDraft] = useState<string | null>(null)
   const [closesDraft, setClosesDraft] = useState<string | null>(null)
-  const [hoursDraft, setHoursDraft] = useState<string | null>(null)
   const [newCategory, setNewCategory] = useState('')
 
   const run = async (work: () => Promise<void>, success: string) => {
@@ -127,11 +126,18 @@ export default function AwardsBallotManager({
       if (error) throw error
       // A custom name that repeats a default (any case) would break UNIQUE(ballot_id, name).
       const custom = customName.trim()
-      const names: string[] = [...DEFAULT_AWARD_CATEGORIES]
-      if (custom && !names.some((n) => n.toLowerCase() === custom.toLowerCase())) names.push(custom)
-      const { error: catError } = await supabase
-        .from('season_award_categories')
-        .insert(names.map((name, i) => ({ ballot_id: data.id, name, sort_order: i })))
+      const rows: Array<{ name: string; description?: string }> = [...DEFAULT_AWARD_CATEGORIES]
+      if (custom && !rows.some((r) => r.name.toLowerCase() === custom.toLowerCase())) {
+        rows.push({ name: custom })
+      }
+      const { error: catError } = await supabase.from('season_award_categories').insert(
+        rows.map((r, i) => ({
+          ballot_id: data.id,
+          name: r.name,
+          description: r.description ?? null,
+          sort_order: i,
+        }))
+      )
       if (catError) {
         // Don't leave a ballot with no categories behind (the form would disappear).
         await supabase.from('season_award_ballots').delete().eq('id', data.id)
@@ -151,7 +157,6 @@ export default function AwardsBallotManager({
       if (error) throw error
       setOpensDraft(null)
       setClosesDraft(null)
-      setHoursDraft(null)
     }, success)
   }
 
@@ -178,16 +183,6 @@ export default function AwardsBallotManager({
       { opens_at: opens.toISOString(), closes_at: closes.toISOString() },
       'Voting window saved.'
     )
-  }
-
-  const saveReminder = (e: React.FormEvent) => {
-    e.preventDefault()
-    const hours = Number(hoursDraft)
-    if (!Number.isInteger(hours) || hours < 1 || hours > 168) {
-      toast.error('Reminder hours must be a whole number from 1 to 168.')
-      return
-    }
-    updateBallot({ reminder_hours_before: hours }, 'Reminder time saved.')
   }
 
   const addCategory = (e: React.FormEvent) => {
@@ -278,9 +273,10 @@ export default function AwardsBallotManager({
             Open the {season} ballot
           </h2>
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            Starts with {DEFAULT_AWARD_CATEGORIES.join(', ')}. Votes are anonymous and members may
-            vote for themselves. You can edit the categories and the voting window afterwards. To
-            open after week 17 completes, set the open time to the end of that week.
+            Starts with {DEFAULT_AWARD_CATEGORIES.length} categories (you can add, rename or delete
+            any of them afterwards). Votes are anonymous and members may vote for themselves. You
+            can edit the categories and the voting window afterwards. To open after week 17
+            completes, set the open time to the end of that week.
           </p>
           <label className="block text-sm font-medium">
             Voting opens
@@ -327,7 +323,6 @@ export default function AwardsBallotManager({
             </div>
             <p className="text-sm text-gray-600 dark:text-gray-400">
               Opens {formatDeadline(ballot.opens_at)} · Closes {formatDeadline(ballot.closes_at)}
-              {ballot.reminder_sent_at ? ' · reminder sent' : ''}
             </p>
             {phase !== 'revealed' && (
               <>
@@ -366,27 +361,6 @@ export default function AwardsBallotManager({
                       Close now
                     </button>
                   )}
-                </form>
-                <form onSubmit={saveReminder} className="flex items-center gap-2 text-sm">
-                  <label className="flex items-center gap-2">
-                    Remind non-voters
-                    <input
-                      type="number"
-                      min={1}
-                      max={168}
-                      value={hoursDraft ?? ballot.reminder_hours_before}
-                      onChange={(e) => setHoursDraft(e.target.value)}
-                      className={`${inputClasses} !w-20`}
-                    />
-                    hours before close
-                  </label>
-                  <button
-                    type="submit"
-                    disabled={busy || hoursDraft === null}
-                    className={secondaryClasses}
-                  >
-                    Save
-                  </button>
                 </form>
               </>
             )}

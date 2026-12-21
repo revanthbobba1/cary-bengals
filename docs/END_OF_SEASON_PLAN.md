@@ -66,7 +66,7 @@ Largest piece and the only one needing a migration, and the final is days away, 
   table touched before applying (the lesson from migrations 036/037).
 - Commissioner screen in `/admin/commissioner`: open/close ballot, **edit close time**, edit
   categories, reveal results.
-- Member voting UI (see "Where members vote" above), with a reminder email reusing the 054 job.
+- Member voting UI (see "Where members vote" above). **Reminder email deferred**: the 054 reminder job is unmerged (`feature/poll-reminders-hold`), so there is no job to reuse; the reminder columns and `get_unvoted_award_voters` in 061 stay dormant until it ships.
 - Winners feed the owner trophy case (new rows next to the weekly award badges), the Seasons-tab
   wrapped section, and the home page.
 - **Gate:** do not start the voting UI until the migration is merged **and applied**.
@@ -139,14 +139,14 @@ You asked for a write-up others can read about how the clinch/elimination featur
 
 ## 5. Status
 
-| Workstream            | Status                                                     | PR   |
-| --------------------- | ---------------------------------------------------------- | ---- |
-| 3.1 Awards ballot     | 061 applied; commissioner screen in review, voting UI next | #270 |
-| 3.2 Season wrapped    | not started                                                |      |
-| 3.3 Share cards       | not started                                                |      |
-| 3.4 Offseason mode    | not started                                                |      |
-| 3.5 Trophy case touch | not started                                                |      |
-| 3.6 Odds explainer    | not started                                                |      |
+| Workstream            | Status                                                       | PR         |
+| --------------------- | ------------------------------------------------------------ | ---------- |
+| 3.1 Awards ballot     | 061 applied, commissioner screen merged, voting UI in review | #270, #271 |
+| 3.2 Season wrapped    | not started                                                  |            |
+| 3.3 Share cards       | not started                                                  |            |
+| 3.4 Offseason mode    | not started                                                  |            |
+| 3.5 Trophy case touch | not started                                                  |            |
+| 3.6 Odds explainer    | not started                                                  |            |
 
 ## 6. Per-workstream checklist
 
