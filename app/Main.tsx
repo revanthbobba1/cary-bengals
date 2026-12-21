@@ -287,6 +287,26 @@ export default function Home({ snapshot }: { snapshot: HomeSnapshot }) {
         </Link>
       )}
 
+      {champion && (
+        <Link
+          href={`/history?tab=seasons&season=${champion.season}`}
+          className={`group mb-6 flex items-center gap-4 rounded-card border border-gray-200 px-5 py-3 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800/50 ${focusRingClasses}`}
+        >
+          <span className="text-2xl" aria-hidden>
+            🎁
+          </span>
+          <div className="min-w-0">
+            <p className="font-semibold text-ink dark:text-gray-100">{champion.season} wrapped</p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              Highest score, biggest blowout, luckiest team and more from the season.
+            </p>
+          </div>
+          <span className="ml-auto shrink-0 text-sm font-medium text-primary-600 group-hover:underline dark:text-primary-400">
+            See the season →
+          </span>
+        </Link>
+      )}
+
       {loser && (
         <Link
           href="/history?tab=shame"

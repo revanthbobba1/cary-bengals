@@ -142,7 +142,7 @@ You asked for a write-up others can read about how the clinch/elimination featur
 | Workstream            | Status                                                       | PR         |
 | --------------------- | ------------------------------------------------------------ | ---------- |
 | 3.1 Awards ballot     | 061 applied, commissioner screen merged, voting UI in review | #270, #271 |
-| 3.2 Season wrapped    | not started                                                  |            |
+| 3.2 Season wrapped    | in review (includes #231 owner recap)                        | #273       |
 | 3.3 Share cards       | not started                                                  |            |
 | 3.4 Offseason mode    | not started                                                  |            |
 | 3.5 Trophy case touch | not started                                                  |            |
